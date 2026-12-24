@@ -27,6 +27,7 @@
 // unit 11's register file (test_imgpro11.mjs imgpro11Units, S-IMGPRO11),
 // the image engine's emulator on the words fenykl's own Python ran (test_fenykl.mjs fenyklWordUnits),
 // OMKit's effects in RAW, the parts that need no OMKit (test_rawfx.mjs rawfxUnits),
+// the comparison of such an effect with a photo, on a camera made there (test_photocompare.mjs photocompareUnits),
 // unit 12's register file and the pipeline block's still mode (test_imgpro11.mjs stillUnits, S-IMGPRO12, S-PIPESTILL),
 // the lab's baseline JPEG decoder and the pipeline block's register file (test_imgpipe.mjs jpegUnits, imgpipeUnits,
 // S-IMGPIPE), the IMG edge guard's frames over a decode (decodedFitUnits),
@@ -130,6 +131,7 @@ import { dspengUnits } from '../test/test_dspeng.mjs';
 import { imgpro11Units, stillUnits } from '../test/test_imgpro11.mjs';
 import { fenyklWordUnits } from '../test/test_fenykl.mjs';
 import { rawfxUnits } from '../test/test_rawfx.mjs';
+import { photocompareUnits } from '../test/test_photocompare.mjs';
 import { jpegUnits, imgpipeUnits, decodedFitUnits } from '../test/test_imgpipe.mjs';
 import { modpostUnits } from '../test/test_modpost.mjs';
 import { takeReadyUnits } from '../test/test_take_ready.mjs';
@@ -303,6 +305,7 @@ report('the image engine\'s register file: an allowed run\'s end, an abort, refu
 report('unit 11\'s register file: the start pair, the end and its IRQ, refusals (S-IMGPRO11)', imgpro11Units());
 report('the image engine\'s emulator (src/dev/fenykl/) on fenykl\'s recorded words: notes and states as the Python\'s', fenyklWordUnits());
 report('OMKit\'s effects in RAW: the program images\' reader, the memory, the bands, the RAW\'s packing (host/rawfx.mjs)', rawfxUnits());
+report('an effect against a photo: the .ORF and JPEG readers, the comparison on a camera made here (host/photocompare.mjs)', photocompareUnits());
 report('unit 12\'s register file and the pipeline block\'s still mode: storage, the still\'s go kept, refusals (S-IMGPRO12, S-PIPESTILL)', stillUnits());
 report('the lab\'s baseline JPEG decoder against the independent one (src/lab/jpeg.mjs, refs/jpeg.mjs)', jpegUnits());
 report('the pipeline block\'s and the JPEG codec\'s register file: a decode, its bytes and end, refusals (S-IMGPIPE)', imgpipeUnits());
