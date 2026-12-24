@@ -57,6 +57,7 @@ export function resetWatch(lab) {
   const w = fact('scpu.watchdog', WATCHDOG_E143), sim = lab.sim;
   lab.watchdog_sets = [];
   const end = (n, from, spin) => {
+    lab.reset_asked = { seconds: n, from, lab_ns: lab.lab_time() };      // read by the Player's fail (session.mjs onReset)
     throw new FirmwareError(`${RESET_REQUEST}: it set the sub-CPU's watchdog to ${n} s ${from}${spin === null ? '' : `, and waits for it at ${where(spin)}`} `
       + '(the lab does not restart the camera; the error logs and prints before it say why)');
   };
