@@ -120,7 +120,7 @@ export function loadNand() {
 // src/fw/nand.mjs KEPT_RESOURCES does not name), and for a test of the extract against it: the
 // container's blocks in the NAND window as nandSource serves them (src/fw/nand.mjs; H-RESINIT still takes the resource
 // block's body from env.resBlock). On a body without res_nand no loader runs over it: S-UPDNAND serves it
-// (src/lab/storage.mjs). A missing or other .BIN throws.
+// (src/lab/storage.mjs), and --c3d native reads the drawing's pictures there (src/lab/c3dtasks.mjs S-C3DRES). A missing or other .BIN throws.
 let nandBin;
 export async function loadNandBin() {
   if (nandBin !== undefined) return nandBin;
