@@ -1580,9 +1580,9 @@ on an SDHC card; on an SDXC card exFAT on E143 and E147), not a lab-made one, an
 existing file is refused without `--force`. `ls` and `get` read the volume with the independent readers
 (`refs/volume.mjs`), as the tests and the Card panel do. `put` (making the parent directories), `mkdir` and `rm` (a
 file) write it with `src/lab/cardfs.mjs`, from Microsoft's FAT and exFAT specifications and sharing no code with the
-readers: on FAT32 only 8.3 names (another name is refused, not shortened; names are compared without the case of a-z
-and stored upper-case, and a name that only Unicode's upper-casing makes an 8.3 one, such as `straße.txt` or one with
-the `ﬁ` ligature, is refused too, not folded into `STRASSE.TXT`), on exFAT any name the specification allows; every entry it writes is dated 1980-01-01 00:00:00 (the FAT
+readers: on FAT32 an 8.3 name stored upper-case, any other printable ASCII name as a long name with a short alias
+(`E100NIGHT.ISP` as `E100NI~1.ISP`; both are compared without the case of a-z), and a name with another character, such as
+`straße.txt` or one with the `ﬁ` ligature, refused, not folded into `STRASSE.TXT`; on exFAT any name the specification allows; every entry it writes is dated 1980-01-01 00:00:00 (the FAT
 epoch, not a time anything happened) unless `--stamp` gives one; the FAT's copies, FSInfo's free count and next-free
 hint (FAT32) and the allocation bitmap (exFAT) are kept, and an operation that fails (a full card, a name refused, a
 broken chain) changes nothing. A blank card is refused with the way to format one. Exit 0; 1 refused or failed (the
@@ -1776,7 +1776,7 @@ failure ends the run: no step after it runs, and nothing is retried or swallowed
 
 **A mod that loads its code from the card.** Put the mod's folder on a formatted card, start its loader from a script,
 and take its log off at the end. OMKit on the OM-5 II (E148), with `CARD` a folder that holds the release's `OMKIT` folder
-and nothing else (the zip's licences and checksums have long names, which are refused):
+and nothing else:
 
 ```sh
 node emu/bin/card.mjs new card.omsd --model E148
@@ -1798,12 +1798,29 @@ wait:3000
 ```
 
 - `--card-dir DIR` (repeatable, needs `--card`) puts every file under DIR on the card at the same path, as `--card-put`
-  puts one: short (8.3) names only, a link refused, and a path given twice refused.
+  puts one: long names as in "The card's files", a link refused, and a path given twice refused.
 - `--mod-code 0xLO-0xHI` (repeatable, hi exclusive, either DRAM view) names RAM outside the main code block (H-MODCODE,
   Patch overlays). It is needed when the loaded code starts a task of its own or calls the kernel's cache flush.
 - `--nand bin` (`extract` by default) reads the whole NAND from the model's `.BIN` (in `fw/` or `$OM_FW_DIR`). On a body
   without the native resource loader (all but E143, E146 and E147) a mod's read of the update's blocks is answered only
   with it (S-UPDNAND); without it such a read stops the session.
+
+The read that needs `--nand bin` is the core's own copy of the image engine's job 13 program: 1536 bytes at flash
+`0x44464400`, through the firmware's flash read `0x60179b28` (E148, run-time addresses). Only a debug core or `[optics]
+effects = on` makes it, so a plain card runs without the option. The bytes are in the update (element 13 of the program
+table at `0x44300020`), so nothing is made up for it (X, `test/test_modcode.mjs`).
+
+To see Studio's own screen add `--c3d native`; without it the camera's drawing is stood in and the screen stays the one
+under it. A whole debug and effects card, from its start over Studio to a photo and the power-off, is
+`test/test_omkitcard.mjs`:
+
+```sh
+OM_OMKIT_CARD=CARD OM_OMKIT_PATCH=patch.json node emu/test/test_omkitcard.mjs
+```
+
+X (2026-12-24): a card with the debug core, effects, 32 film presets with long names, and an older one with a third
+extension, both pass. What such a run does not show: the photo's content is the lab's own picture (S-RECIMAGE), so none of the
+effects is on it, and the image engine runs none of the card's programs there (`docs/image-engine.md` runs them apart).
 
 X (2026-12-24, caduceus-om5 v0.3.0-alpha1, its OMKit core 1.47): the core starts from the card, loads its extension and
 five modules with the effects on, opens Studio from the control panel and logs a clean power-off. Studio's screen is drawn only with
@@ -2152,6 +2169,7 @@ firmware the run warns and skips that rule. `--explain N` prints what each firmw
 | `OM_FW_DIR=fw node emu/bin/webgate.mjs --rounds 4` | headless Chrome: the Worker against node and `bin/run.mjs`, the page (keys, touch, canvas, session log; the Card panel's read, Take out and Put in with a 64 GiB card picked by the Card start option, and the HDMI control without the port; the EVF layout's class and canvas size after LV to the EVF and back), no uploads; about 5 min; `--quick` also in both suites above where there is Chrome | the `.BIN`, Chrome |
 | `node emu/bin/modelcheck.mjs` | the ported models marked `checked` in `src/fw/models.mjs` (E146, E147, E148, E144, E139, E134, E137, E142, E140, E125, E130, E133, E145, E129, E132, E122, E118, E120), or those named (E143, the reference, only named: no port step; `docs/hle-gaps/4.2.md` 4.2.9, 4.2.10): start (E145 and E129: then MENU at the date and time setting, E132: the clock set there by UP and OK on each field, `START_PROMPT`), S1, S2, PLAY, INFO, PLAY on the TFT, and start, S1, S2 on the EVF of a body with one (the whole path on the bodies of `EVF_PLAY`: the E118, E144 and E143 families'), then MENU, DOWN, MENU on both (the menu opened with the frame changed, DOWN moving in it, MENU back to the shooting state; a body expected to fail this or a frame goes in MENU_EVF_XFAIL or FRAME_XFAIL, strictly: none today); GUI states by name; after S2 a frame of more than one value, the shooting screen back after the rec view; after S1 the count probe: the screen must change with the remaining-shots query's answer (S-CARD's count, or on a body whose card is native the firmware's, replaced for one window by the probe's own answer of the query) and only there, on a body whose application asks for the count only when its shooting screen is redrawn (E118, E120, E122: `PROBE_REDRAW`) with the screen redrawn by INFO through its views before each window; on a body whose card is native the card check: mounted, the shots counted from it, each picture's file found again by `refs/volume.mjs` (FAT or exFAT) with its size (all pass; a body expected to fail it goes in PROBE_XFAIL with its reason, strictly: a pass of an expected failure fails the run); `--card-size GiB` puts a blank card of that size in the slot (with an SDXC card E144 is expected to stop, SDXC_XFAIL, as strictly) | the models' firmware |
 | `node emu/test/test_scpum4.mjs [--session]` | also in both suites above: the bridge that puts the SCPU's own firmware behind the link, its clock (A-SCPUM4-1), the frame log rebuilt from the wire against S-SCPUDEV's own, the byte mover through SPI2 and DMA1 (pure); with `--session` a play session's start with S-SCPUDEV and with the SCPU's firmware (`OM_EMU_SCPU=native`), whose frame log, transfers and pin levels must equal S-SCPUDEV's (`OM_EMU_MODEL=E146` or `E147` for the others), and the bytes the image keeps for each `0x14` against S-SCPUDEV's | the body's firmware blocks and its SCPU block (or its .BIN) for `--session` |
+| `OM_OMKIT_CARD=DIR OM_OMKIT_PATCH=FILE node emu/test/test_omkitcard.mjs [--plain]` | also in `bin/test.mjs` with both set: a whole OMKit card on E148 ("A mod that loads its code from the card"): without `--nand bin` the session stops at the core's flash read by name; with it and `--c3d native` the core is ready without an error, Studio draws its own full screen, one picture is on the card and the camera powers off; `--plain` for a card without the debug core and effects | E148 with its `.BIN`, a card folder and its `patch.json` |
 | `node emu/test/test_rawfx.mjs [--programs] [--effects]` | also in both suites above, the parts: OMKit's effects in RAW off the camera (`docs/image-engine.md`): the program images' reader and its refusals, the memory's unknown bytes, a request's bands, the RAW's packing against `refs/rawfx.mjs`, the pictures; with `--programs` OMKit's own programs on the image engine's emulator against `refs/rawfx.mjs`'s formulas: FXK, FXG, FXO and FXM to the bit, FXU within 2, FXO's taps with a largest d of 0 on both neighbours, FXM never darker, FXN (Caduceus's darkening pass) to the bit; with `--effects` whole effects on a still of 524 rows, about half a minute: Star Light's rays single, centred, how long and wide and of the light's colour, clarity both ways, glow, halation (`bin/test.mjs` runs both when `OM_OMKIT` is set; NOT RUN without it) | an OMKit checkout in `OM_OMKIT` and a C compiler for `--programs` and `--effects`; no firmware |
 | `node emu/test/test_nn.mjs [--e148]` | also in both suites above, without `--e148` in the pure one: neural network layers of 16-bit values on the image engine's emulator (`docs/image-engine.md`, "Neural network layers"): 1 x 1, 3 x 3 and depthwise layers of 22 shapes against `refs/nn.mjs` value for value, with halves to round, sums at the limits and layers cut into jobs; the values beside the picture without effect; one changed bit of a program seen; the lists of the engine's rules; the camera check's buffer and answer; the tool's exit codes; with `--e148` the check's two jobs through the OM-5 Mark II's firmware (start, status, stop) | nothing; the E148 firmware and its `.BIN` for `--e148`; `OM_FENYKL` to compare the committed programs with `tools/nn/layers.py` |
 | `node emu/test/test_photocompare.mjs [--orf FILE]` | also in both suites above: the comparison of an effect with a photo (`bin/photocompare.mjs`, `docs/image-engine.md`): the .ORF's strip packed and read back, the JPEG's block means against `refs/jpeg.mjs`, and on a camera the test makes (matrix, curve, shifted and bent picture, noise) an effect of the same strength, half of it, wider, in another place, missing, and too small to judge | nothing |
