@@ -15,7 +15,7 @@
 //               stays on, the exposure's time, the position, the depth and the lens's drive; the others 0
 //   A-CAFUNIT   the defocus given is the distance from the lens to the measured position in pulses; the lens is there
 //               at the next frame (no lens lag, no measurement noise unless the track gives it)
-// Not here (4.4.15): which AF area is measured (the order of the targets is read, the choice among the measured areas
+// Not here (4.4.15; the target C-AF chooses is in src/lab/cafsubject.mjs): which AF area is measured (the order of the targets is read, the choice among the measured areas
 // needs sensor data), the scan when nothing is measured, the prediction of a moving subject for the exposure, and the
 // lens's own frames.
 import { HLE } from './hle.mjs';
@@ -33,7 +33,7 @@ export const STATUS = { 0: 'follow', 1: 'hold', 2: 'hold', 3: 'back', 4: 'give-u
 const RECORD = 0x78, SHOT = 12, FRAME = 0x1c, CONTEXT = 0x88c, RING = 16;   // the sizes the functions copy
 const LIMIT = 2000000;
 // the lab's data area, below HLE's: the record, the shot's words, the frame, the count and the fit's output
-const AREA = A(0xA2201000), AT = { record: 0, shot: 0x100, frame: 0x200, count: 0x300, fit: 0x400 };
+export const AREA = A(0xA2201000), AT = { record: 0, shot: 0x100, frame: 0x200, count: 0x300, fit: 0x400 };
 const DELAY_US = 5000;                                                      // A-CAFDELAY: the exposure's middle to the decision
 const LENS_CLASS = 2, NO_POSITION = 0x80000000;
 const FNUMBER = 2.8;
@@ -74,9 +74,9 @@ export class CafBench {
     return { need: this._u(state.need, 1) === 1, hold_ms: this._u(state.hold_ms, 2), th_plus: this._u(state.th_plus, 1), th_minus: this._u(state.th_minus, 1) };
   }
   // One frame: {ms, the exposure's time; measured, the position in pulses that brings the measured subject in focus;
-  // lens, the lens's position}. Returns {drive, the defocus the firmware asks for; status, name (STATUS), line {valid,
-  // slope in pulses a ms, at}, records, window}
-  frame({ ms, measured, lens }) {
+  // lens, the lens's position; area, the AF area's number for the record}. Returns {drive, the defocus the firmware asks
+  // for; status, name (STATUS), line {valid, slope in pulses a ms, at}, records, window}
+  frame({ ms, measured, lens, area = 0 }) {
     if (this.level === null) throw new CafError('C-AF: a frame before start()');
     const { f, lab } = this, us = Math.round(ms * 1000), defocus = measured - lens;
     if (![measured, lens].every((v) => Number.isInteger(v) && Math.abs(v) < 0x40000000)) throw new RangeError(`the positions ${measured}, ${lens}: want whole pulses`);
@@ -86,7 +86,7 @@ export class CafBench {
     fr.setInt16(0x0a, defocus, true); fr.setInt32(0x04, -1, true); fr.setInt32(0x0c, measured, true); fr.setUint32(0x14, us >>> 0, true); fr.setUint8(0x18, 1);
     const drive = this._call(f.exec, { a0: this._put('frame', fr) }).d0 << 16 >> 16, status = this._u(f.state.status, 1);
     const rec = block(RECORD);
-    rec.setUint8(0x04, status); rec.setFloat32(0x0c, FNUMBER, true);
+    rec.setUint8(0x01, area); rec.setUint8(0x04, status); rec.setFloat32(0x0c, FNUMBER, true);
     for (const [o, v] of [[0x28, measured], [0x2c, NO_POSITION | 0], [0x30, NO_POSITION | 0], [0x50, measured], [0x74, lens]]) rec.setInt32(o, v, true);
     rec.setUint16(0x56, this.depth_pulses, true); rec.setUint32(0x60, us >>> 0, true);
     this._call(f.set_record, { a0: this._put('record', rec) });

@@ -9393,6 +9393,103 @@ export function cafLockOn(img) {
   };
 }
 
+// Which target C-AF focuses on (src/lab/cafsubject.mjs; docs/hle-gaps/4.4.md 4.4.17): the focus library's own start and
+// cycle, and the parts round the choice a lab run stands in for or reads. D unless tagged, from E148's code (run-time
+// addresses here); every part is found by its instructions, CALL matching either form of the call:
+// - start 0x607405f3 (d0 the AF mode, d1 0): ranges once (range_start 0x60713a66), chooses the area (choose
+//   0x60721ec1, "C:Str2"), and sets the flag `keep` (0x6215b591) where the kind of area (`kind`, 0x6215a954) is 5, 7, 9
+//   or 2, so that the next cycle keeps the area (0x60740696..0x607406b5)
+// - cycle 0x60740370 (d0 the AF mode, d1, a0 the shot, a1): reads the sensor (sensor 0x60709d95, its answer 0 goes on),
+//   ranges the area (range 0x60712f9d), then chooses again unless `keep` is set, which it clears (0x60740534), and
+//   puts the AF point in force (0x607234a2)
+// - mode: the word 0x6215e55c the getter 0x6074d4e1 reads: 1..4 the AF modes the point is put for (0x6072035e)
+// - gate 0x606d8f97, "is there a recognised subject": `clr d0; retf` on the stock firmware, so always no
+// - slots: the three 24-byte targets the choice reads when the gate says yes, body and two parts (getters 0x606d8e15,
+//   0x606d8e1e, 0x606d8e27); cells: where the choice keeps the area's middle cell and, behind it, the cells it covers
+//   (0x6072215d..0x60722246, the state's byte 136 on E148; null on E144 and E139, which keep neither); setters 0x606d9d45, 0x606d9d48, 0x606d9d4b: what puts the AF point on one of them; on E148
+//   each is a bare `retf` (setters_bare), on E144 and E139 a function as C-AF+TR's is; point 0xa2751110: the AF point
+//   in force
+// - area: the state the choice leaves (0x6215a690), part (its byte 0x2b0): which slot, 255 none
+// - track 0xa2750f74 and track_setter 0x606d9823: C-AF+TR's target, the same 24 bytes, and the setter of its AF point
+// - user 0xa2750f1c: the user's AF target, an area's number; number 0x607238aa: a cell's number; centre 0x6072084a: a
+//   cell's middle in the 640 x 480 frame
+// undefined on an image without the cycle's instructions; throws where another part is not found once.
+const CALL = 'call';
+const CAF_CYCLE = [0xfc, 0xa9, null, null, null, null, 0xa5, 0x00, 0xc9, 0x14, CALL, 0x58, null, 0x59, null, CALL, 0xca, 0x09, 0x00, 0xfc, 0x82, null, null, null, null, CALL];
+const CAF_START = [0x92, CALL, 0x04, 0x98, CALL, 0x82, CALL, 0xa0, 0x05, 0xc8, 0x15, 0xa0, 0x07, 0xc8, 0x11, 0xa0, 0x09, 0xc8, 0x0d, 0x04, 0xfc, 0x86];
+const CAF_START_RANGE = [0x91, 0x42, 0x04, 0x16, 0x98, 0x89, 0x8c, CALL];
+const CAF_CYCLE_RANGE = [0x43, 0x0c, 0x59, 0x1c, 0x9d, 0x88, 0x98, CALL, 0x82];
+const CAF_SENSOR = [0x4f, 0x14, 0x58, 0x18, 0xf1, 0xe9, CALL, 0x82, 0xbf, 0x00, 0xc9, 0x14];
+const CAF_POINT = [0xca, null, CALL, 0x14, 0xa0, 0x01, 0xc9, 0x09, CALL, 0xca, 0x0d, CALL, 0x1c, CALL, 0xdf, 0x20, 0x08];
+const CAF_TRACKED = [0xf8, 0x62, 0x10, 0xa0, 0x00, 0xc8, null, CALL, 0xca, null];
+const CAF_PARTS = [CALL, 0xca, 0x0e, CALL, 0xca, 0x07, CALL, 0xdf, 0x00, 0x18];
+const CAF_PUT = [CALL, 0x14, 0xa0, 0x00, 0xc8, null, CALL];
+const CAF_SLOTS = [CALL, 0xca, null, CALL, 0xca, null, CALL, 0xca, null, 0x80, 0x03, 0x42, 0x04];
+const CAF_CENTRE = [0xf0, 0x40, 0xf8, 0x44, 0x01, 0x96, 0x10, 0x11, 0x1c, 0x1d, CALL, 0x1c, 0x98, CALL];
+const CAF_KEPT_CELLS = [0xfa, 0xd0, null, null, 0xf0, 0x50, 0xf8, 0x43, 0x01, 0x85, 0xfc, 0xf8, 0x50, 0x01];   // `add 132,a0; movbu d0,(a0); movbu (1,a3),d0`
+const CAF_SPAN = 0x260;
+function matchCode(img, at, pat) {
+  const calls = [];
+  let o = at;
+  for (const p of pat) {
+    if (p === CALL) { const c = callAt(img, o); if (!c || (img[o] !== 0xdd && img[o] !== 0xcd)) return null; calls.push(c.to); o += c.len; } else { if (p !== null && img[o] !== p) return null; o++; }
+  }
+  return { at, end: o, calls };
+}
+export function cafTargets(img) {
+  const rule = 'cafTargets', D = (o) => 0x50000000 + o;
+  const find = (pat, what, from = 0, to = img.length) => {
+    const out = [];
+    for (let o = from; o < to; o++) { const m = matchCode(img, o, pat); if (m) out.push(m); }
+    if (out.length !== 1) throw new Error(`${rule}: ${out.length} ${what} (${out.slice(0, 8).map((m) => h8(D(m.at))).join(', ')}), want one`);
+    return out[0];
+  };
+  const fixed = (at, pat, what) => { const m = matchCode(img, at, pat); if (!m) throw new Error(`${rule}: ${h8(D(at))} is not the ${what} read`); return m; };
+  const entry = (site) => {
+    // a function starts behind another's `ret` or `retf` (the bytes of a call inside another instruction do not count)
+    const to = callsWhere(img, (t) => t <= site && site - t < CAF_SPAN && (img[t - 3] === 0xdf || img[t - 3] === 0xde)).map((c) => c.to);
+    if (!to.length) throw new Error(`${rule}: no function entry before ${h8(D(site))}`);
+    return to.reduce((a, b) => Math.max(a, b));
+  };
+  // `mov imm32,a0; retf` and its like: the address a getter answers
+  const getter = (fn, op) => { if (!bytesAt(img, fn, op) || !bytesAt(img, fn + op.length + 4, op[1] === 0xcc ? [0x60, 0xde] : [0xde, 0x00, 0x00])) throw new Error(`${rule}: ${h8(D(fn))} is not the getter read`); return u32(img, fn + op.length); };
+  const A0 = [0xfc, 0xdc], D0 = [0xfc, 0xa4], IMM_D0 = [0xfc, 0xcc];
+  // the cycle's last lines are told by the flag they test and clear, one address
+  const cycles = [];
+  for (let o = img.indexOf(0xfc); o >= 0; o = img.indexOf(0xfc, o + 1)) { const m = img[o + 1] === 0xa9 ? matchCode(img, o, CAF_CYCLE) : null; if (m) cycles.push(m); }
+  if (!cycles.length) return undefined;
+  if (cycles.length > 1) throw new Error(`${rule}: ${cycles.length} C-AF cycles (${cycles.map((m) => h8(D(m.at))).join(', ')}), want one`);
+  const [cy] = cycles, keep = u32(img, cy.at + 2), [, choose, point_now] = cy.calls;
+  if (u32(img, cy.end - 5 - (img[cy.end - 7] === 0xdd ? 2 : 0) - 4) !== keep) throw new Error(`${rule}: the cycle at ${h8(D(cy.at))} clears another flag than it tests`);
+  const cycle = entry(cy.at), st = find(CAF_START, 'starts of C-AF', cy.at, cy.at + CAF_SPAN), start = entry(st.at);
+  if (st.calls[1] !== choose || u32(img, st.end) !== keep) throw new Error(`${rule}: the start at ${h8(D(st.at))} does not choose as the cycle does`);
+  const range_start = find(CAF_START_RANGE, 'rangings of the start', start, st.at).calls[0];
+  const range = find(CAF_CYCLE_RANGE, 'rangings of the cycle', cycle, cy.at).calls[0];
+  const sensor = find(CAF_SENSOR, 'reads of the sensor', st.at, st.at + 0x400).calls[0];
+  const pt = find(CAF_POINT, 'C-AF points', point_now - 0x400, point_now + 0x400);
+  const [gateway, parts, userNumber] = pt.calls;
+  const gate = callAt(img, gateway)?.to;
+  if (gate === undefined || !bytesAt(img, gate, [0x00, 0xde, 0x00, 0x00])) throw new Error(`${rule}: the gate behind ${h8(D(gateway))} is not a bare "no"`);
+  const area = getter(fixed(parts + 3, [CALL], 'part\'s state').calls[0], IMM_D0);
+  const partAt = fixed(parts + 8, [0x58, 0x14, 0x24, null, 0x02, 0xf1, 0x60, 0xf0, 0x40], 'part\'s offset').at;
+  const part = area + (img[partAt + 3] | img[partAt + 4] << 8);
+  const setters = find(CAF_PARTS, 'setters by part', parts, parts + 0x100).calls.map((c) => fixed(c, CAF_PUT, 'setter\'s call').calls[1]);
+  const bare = setters.map((s) => bytesAt(img, s, [0xde, 0x00, 0x00]));
+  if (new Set(bare).size !== 1) throw new Error(`${rule}: of the setters by part (${setters.map((s) => h8(D(s))).join(', ')}) only some are bare returns`);
+  const track_setter = fixed(find(CAF_TRACKED, 'points of the tracking', pt.at - 0x40, pt.at).calls[0], CAF_PUT, 'tracking setter\'s call').calls[1];
+  if (!bytesAt(img, track_setter, [0xfc, 0xa8])) throw new Error(`${rule}: ${h8(D(track_setter))} does not read the tracked target's flag`);
+  const point = u32(img, find([0x80, 0x04, 0xfc, 0x82], 'kinds put by the tracking setter', track_setter, track_setter + 0x100).end);
+  const slots = find(CAF_SLOTS, 'choices of a slot', choose - 0x1000, choose).calls.map((c) => getter(c, A0));
+  const centre = find(CAF_CENTRE, 'middles of a cell', choose - 0x2000, choose);
+  const kept = oneAt(img, CAF_KEPT_CELLS, rule, 'stores of the area\'s middle cell', choose, choose + 0x1000);
+  return {
+    start: D(start), cycle: D(cycle), range_start: D(range_start), range: D(range), sensor: D(sensor), gate: D(gate),
+    setters: setters.map(D), setters_bare: bare[0], track_setter: D(track_setter), number: D(centre.calls[0]), centre: D(centre.at),
+    state: { mode: u32(img, st.calls[0] + 2), keep, kind: getter(st.calls[2], D0), area, part, cells: kept === null ? null : area + 4 + (img[kept + 2] | img[kept + 3] << 8), slots, point,
+      track: u32(img, track_setter + 2) - 1, user: getter(callAt(img, userNumber).to, A0) },
+  };
+}
+
 // USB Storage (src/lab/usbstore.mjs; docs/hle-gaps/4.10.md 4.10.7), read from the image when a session asks for it, so
 // no port entry holds it. In disassembly notation:
 // - start, end: the USB driver API's start (d0 the link type, 0 storage) and end, the functions that load their API

@@ -90,6 +90,7 @@
 // What a picture is, said at the picture: the sentences and the two pages' use of them (test_sources.mjs sourcesUnits).
 // The lab's call on a synthetic block of hand-written functions (test_slice.mjs sliceUnits).
 // Continuous AF's pretend subject: its track, optics and spans, and the lock-on rule's refusals (test_caf.mjs cafUnits).
+// Continuous AF on a made-up scene: the subject's text, its place along the span, the refusals (test_cafsubject.mjs cafSubjectUnits).
 // The interrupt routes of the IRQs several cores attach, their lookup and the INTC-call rule on hand-written bytes
 // (test_irqroute.mjs irqRouteUnits).
 // The CPU's strictness faults as named assumptions in both modes (test_cpufaults.mjs cpuFaultUnits).
@@ -115,6 +116,7 @@ import { standinsUnits } from '../test/test_standins.mjs';
 import { sourcesUnits } from '../test/test_sources.mjs';
 import { sliceUnits } from '../test/test_slice.mjs';
 import { cafUnits } from '../test/test_caf.mjs';
+import { cafSubjectUnits } from '../test/test_cafsubject.mjs';
 import { fwmapUnits } from '../test/test_fwmap.mjs';
 import { scpuUnits } from '../test/test_scpu.mjs';
 import { verdictUnits, waitUnits } from '../test/test_verdicts.mjs';
@@ -279,6 +281,7 @@ report('the Stand-ins tab: a row for every label a session can report in use (sr
 report('what a picture is, said at the picture: the frame\'s and a taken picture\'s sentences, the pages\' use (src/lab/sources.mjs)', await sourcesUnits());
 report('the lab\'s call on a synthetic block: derived frames, arguments, nested calls, the saved registers, typed faults (src/lab/hle.mjs HLE.call)', await sliceUnits());
 report('continuous AF\'s pretend subject: the track, the optics, the spans, the lock-on rule\'s refusals (src/lab/caf.mjs, src/fw/facts.mjs cafLockOn)', await cafUnits());
+report('continuous AF on a made-up scene: the subject\'s text and place, the refusals, the rule on an image without the cycle (src/lab/cafsubject.mjs, src/fw/facts.mjs cafTargets)', await cafSubjectUnits());
 report('the scripted session: tokens, their Player inputs, the expects on fakes, bin/session.mjs\'s usage errors (host/session.mjs)', sessionUnits());
 report('the firmware\'s setting names: the block-2 table found by its form, its refusals, the lookups by id and name (src/fw/setnames.mjs)', setnamesUnits());
 report('the scripted session\'s traces and stops: tokens, the machine\'s exec probes, the live route\'s hit log (src/core/interp.mjs setProbes, src/debug/live.mjs)', await traceUnits());
