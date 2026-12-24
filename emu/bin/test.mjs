@@ -2997,6 +2997,17 @@ if (take("the lab's call on a synthetic block")) {
   su.bad.forEach((x) => console.log('  ', x));
   bad += su.bad.length;
 }
+// continuous AF's lock-on natively with a pretend subject (test_caf.mjs; docs/hle-gaps/4.4.md 4.4.15): its units here,
+// E148 in a process of its own
+if (take("continuous AF's lock-on")) {
+  const { cafUnits } = await import('../test/test_caf.mjs');
+  const rRun = spawnPool(process.execPath, [new URL('../test/test_caf.mjs', import.meta.url).pathname, '--session'], { env: { ...process.env, OM_EMU_MODEL: 'E148' } });
+  const cu = await cafUnits(), r = await rRun;
+  console.log(`continuous AF's lock-on: units ${cu.checks - cu.bad.length}/${cu.checks}; E148 ${r.status === 0 ? 'ok' : 'FAILED'}`);
+  cu.bad.forEach((x) => console.log('  ', x));
+  if (r.status !== 0) console.log((r.stdout + r.stderr).trim());
+  bad += cu.bad.length + (r.status === 0 ? 0 : 1);
+}
 // the SCPU's Cortex-M4 core: hand-written vectors, QEMU's recorded vectors, the SCPU image from its reset vector
 if (take("Cortex-M4 core")) {
   const { m4Units, m4Vectors, m4Firmware } = await import('../test/test_m4.mjs');
