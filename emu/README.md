@@ -1784,7 +1784,8 @@ write:0x608442e6=dff01c              # the data cache drop a bare return, once t
   with it (S-UPDNAND); without it such a read stops the session.
 
 X (2026-12-24, caduceus-om5 v0.3.0-alpha1, its OMKit core 1.47): the core starts from the card, loads its extension and
-five modules with the effects on, opens Studio from the control panel and logs a clean power-off. It starts no task of
+five modules with the effects on, opens Studio from the control panel and logs a clean power-off. Studio's screen is drawn only with
+`--c3d native`, which also reads the NAND as `--nand bin` does. It starts no task of
 its own there, so `mod_tasks` is empty. The pokes are in the summary's `pokes`. The lab has no caches by default, so a mod
 whose cache handling is wrong still runs here (`--strict cache` has a model of the data cache).
 
