@@ -114,8 +114,9 @@ export class Memory {
 // a page of the port's DRAM (alias of 1 GiB, dramAlias) as a bus address of the uncached view
 const bus = (p) => (p + 0x80000000) >>> 0;
 
-// request(image, words, mem) -> {result, stop, steps, us, lapses, wrote, unknown}: one request on the engine, its known and
-// unknown writes put into mem
+// request(image, words, mem) -> {result, stop, steps, us, untimed, lapses, wrote, unknown, weakest, words, commands}: one
+// request on the engine, its known and unknown writes put into mem. weakest: the lowest tier (core.mjs H, I, V) of a
+// byte it wrote; order: the program's words as they ran; commands: the stream engine's
 export function request(image, words, mem) {
   if (4 * words.length !== image.param.bytes) throw new RawFxError(`${image.name}: ${4 * words.length} bytes of parameters, it takes ${image.param.bytes}`);
   const par = new Uint8Array(image.param.bytes), dv = new DataView(par.buffer);
@@ -136,7 +137,7 @@ export function request(image, words, mem) {
   const req = [[image.param.at, par]];
   if (image.constants.length) req.push([image.constAt, image.constants]);
   const r = boot.run(image.program, { request: req, strict: true, limit: STEPS });
-  let wrote = 0, unknown = 0;
+  let wrote = 0, unknown = 0, weakest = V;
   for (const [number, p] of dram.pages) {
     const b = p.bytes, at = bus(number * PAGE);
     let v = null;
@@ -146,10 +147,11 @@ export function request(image, words, mem) {
       if (!v || at + i >= v.end) { v = mem.view.find((x) => at + i >= x.at && at + i < x.end); if (!v) throw new RawFxError(`${image.name}: wrote 0x${(at + i).toString(16)}, outside the still's memory`); }
       const o = at + i - v.at;
       v.data[o] = b.data[i]; v.unknown[o] = b.known[i] ? 0 : 1;
-      if (b.known[i]) wrote++; else unknown++;
+      if (b.known[i]) { wrote++; if (b.taint[i] < weakest) weakest = b.taint[i]; } else unknown++;
     }
   }
-  return { result: Array.from({ length: image.result.bytes / 4 }, (_, i) => boot.u32(image.result.at + 4 * i)), stop: r.flow.stop, steps: r.flow.steps.length, us: r.estimate.us, lapses: r.lapses, wrote, unknown };
+  return { result: Array.from({ length: image.result.bytes / 4 }, (_, i) => boot.u32(image.result.at + 4 * i)), stop: r.flow.stop, steps: r.flow.steps.length, us: r.estimate.us, untimed: r.estimate.unknown || null, lapses: r.lapses, wrote, unknown,
+    weakest, order: Uint16Array.from(r.flow.steps, (s) => s.index), commands: r.machine.stream.events.filter((e) => e.kind !== null).map((e) => ({ kind: e.kind, regs: e.regs })) };
 }
 
 // The images of a tree, by name
@@ -200,7 +202,7 @@ function edge(mem, { at, stride, pitch, rows }) {
   }
 }
 
-export async function runPlan(plan, raw, { omkit, jobs = Math.max(1, os.availableParallelism() - 1), log = () => {} }) {
+export async function runPlan(plan, raw, { omkit, jobs = Math.max(1, os.availableParallelism() - 1), log = () => {}, done = () => {} }) {
   const height = plan.rows ?? RAW.rows;            // (shortPlan)
   if (raw.length !== RAW.pitch * height) throw new RawFxError(`a RAW of ${raw.length} bytes, not ${RAW.pitch * height} (${RAW.width} pixels a row, ${height} rows, 10 pixels to 16 bytes)`);
   const images = programsOf(omkit), lease = plan.areas.lease;
@@ -215,6 +217,7 @@ export async function runPlan(plan, raw, { omkit, jobs = Math.max(1, os.availabl
       const t = performance.now(), parts = bands(s, pool ? BAND : 0);
       const rs = pool ? await Promise.all(parts.map(([words]) => pool.run({ prog: s.prog, words }))) : parts.map(([words]) => request(images[s.prog], words, mem));
       rs.forEach((r, i) => { const why = answer(s.prog, r, parts[i][1]); if (why) throw new RawFxError(`${s.stage}: ${s.prog}: ${why}`); });
+      done(s, rs);
       const sum = (k) => rs.reduce((a, r) => a + r[k], 0);
       requests.push({ stage: s.stage, prog: s.prog, bands: parts.length, steps: sum('steps'), wrote: sum('wrote'), unknown: sum('unknown'), us: parts.length === 1 ? rs[0].us : null, ms: Math.round(performance.now() - t) });
       const q = requests.at(-1);

@@ -646,6 +646,19 @@ if (take("OMKit's effects in RAW")) {
   if (!p) notRun("OMKit's programs against their formulas, and whole effects", 'no OMKit checkout: set OM_OMKIT (BLOBS.md)');
   else if (e.skipped.length) notRun(`the effects ${e.skipped.join(', ')}`, 'this OMKit tree does not have them (omk_fxsx.h, Caduceus)');
 }
+// neural network layers on the image engine's emulator (host/nn.mjs), no firmware: against the plain reference
+// (refs/nn.mjs), the lists of rules, the camera check's files; its two jobs through E148's own start
+if (take("neural network layers")) {
+  const { nnUnits } = await import('../test/test_nn.mjs');
+  const u = nnUnits();
+  console.log(`neural network layers against the reference: ${u.checks - u.bad.length}/${u.checks}`);
+  u.bad.forEach((x) => console.log('  ', x));
+  bad += u.bad.length;
+  const r = await spawnPool(process.execPath, [new URL('../test/test_nn.mjs', import.meta.url).pathname, '--e148'], { env: { ...process.env, OM_EMU_MODEL: 'E148' } });
+  const lines = (r.stdout + r.stderr).trim().split('\n');
+  console.log(lines.find((l) => l.startsWith('their camera check')) ?? 'their camera check through E148\'s firmware: FAILED');
+  if (r.status !== 0) { lines.filter((l) => l.startsWith('   ') || /Error/.test(l)).slice(0, 12).forEach((l) => console.log('  ', `nn: ${l.trim()}`)); bad += 1; }
+}
 // the comparison of such an effect with a photo (host/photocompare.mjs), no firmware: on a camera the test makes
 if (take("an effect against a photo")) {
   const { photocompareUnits } = await import('../test/test_photocompare.mjs');
