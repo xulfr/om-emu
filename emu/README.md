@@ -1333,6 +1333,12 @@ node emu/bin/session.mjs --model E139 --patch ~/.om-emu/thirdparty/E-M1-Miii/mod
   wait:1500 expect:mem:0x606983f9=cbcb
 ```
 
+A file may also be an OMKit platform patch (`release/platforms/<platform>/<firmware>/patch.json`), the edits that put
+OMKit's card loader into the firmware. It is anchored by its component's `payload_sha256_before` and
+`payload_sha256_after`, as a digest-anchored file is; only the main code block (`0x0100`) is taken, and a file that edits
+another component is refused. The code the loader then reads comes from the card: see "A mod that loads its code from the
+card" under Scripted sessions.
+
 The overlay is refused, with the reason and exit 1 before any lab starts, unless every file can be read, every patch
 is well formed, every patch's `old` bytes are the stock block's at its offset, no two patches overlap (across files
 too) and each lies inside what the tool loads (`src/fw/patch.mjs`; debug.mjs loads the main code block alone, so it
@@ -1384,6 +1390,10 @@ name a 32-bit word: the section loader's end words, `sections.ends`):
   lab does not model): no stock task's code is there, so it is a task the patch made. The task runs natively, the
   status's stand-ins list H-PATCHTASK and `patch_audit.tasks` its entries (X: caduceus-om3 v0.27's film loader at E147
   `0x50a6e603`, started at power-on).
+- H-MODCODE (`bin/session.mjs --mod-code 0xLO-0xHI`, `openSession`'s `modCode`): a task start whose entry lies in that
+  RAM range, and a call of the kernel's cache flush that returns there, are taken as the patch's own are. It is for code
+  a mod loads from the card, which no patched byte marks. Without the option both are refused. The summary's
+  `mod_tasks` lists the tasks' entries.
 - H-PATCHFLUSH: a call of the kernel's cache flush whose calling instruction and return address are on patched bytes
   (a stock call followed by a patched instruction does not count) is answered as the stock
   callers the lab lists are (K-CFLUSH returns at once: the lab has no caches, `emu/FIDELITY-NOTES.md` 4.1), where any
@@ -1732,10 +1742,27 @@ failed expect, a local file a step cannot write (a `shot`, a `card-get`, a `--ca
 (CODE)`), or an option refused (a patch, the nvram file, a `--card-put`, an `--out` it cannot make); 2 a usage error. A
 failure ends the run: no step after it runs, and nothing is retried or swallowed.
 
+**A mod that loads its code from the card.** Put the mod's release folder on a formatted card and name the RAM it loads
+its code into:
+
+```sh
+node emu/bin/card.mjs new card.omsd
+node emu/bin/session.mjs --model E148 --patch patch.json --card card.omsd --card-dir release/card \
+    --mod-code 0x6345a000-0x6375a000 --script start.txt --script flow.txt
+```
+
+`--card-dir DIR` (repeatable, needs `--card`) puts every file under DIR on the card at the same path, as `--card-put`
+puts one: short (8.3) names only, a link refused, and a path given twice refused. `--mod-code 0xLO-0xHI` (repeatable, hi
+exclusive, either DRAM view) names RAM outside the main code block (H-MODCODE, Patch overlays). What the camera does at
+its start and the lab does not run, such as the callback a loader hangs on, is the script's to do with `call:` and
+`write:` tokens; keep those in a file per body, and the summary's `pokes` and `calls` list them. The lab has no caches,
+so a mod whose cache handling is wrong still runs here. The example's range is OMKit's on the OM-5 II (D, from its
+loader); the command has not been run on a body's firmware yet (?).
+
 **The scripting contract.** Stable, for projects that script om-emu: the module `host/session.mjs` with
-`openSession(options)` (options `model`, `patch`, `main`, `card`, `noCard`, `cardPut`, `cardGet`, `nvram`, `loaded`,
-`creativeDial`, `a15`, `device`, `hdmi` (`'off'` or `'on'`), `osdErrors`, `nand`, `settle`, `out`, `tokens`, `say`,
-`goOn`) and the session's `step(token)`, `run(tokens)`, `input(json)`, `status()`, `stopped()` (true when the camera
+`openSession(options)` (options `model`, `patch`, `main`, `card`, `noCard`, `cardPut`, `cardDir`, `cardGet`, `modCode`,
+`nvram`, `loaded`, `creativeDial`, `a15`, `device`, `hdmi` (`'off'` or `'on'`), `osdErrors`, `nand`, `settle`, `out`,
+`tokens`, `say`, `goOn`) and the session's `step(token)`, `run(tokens)`, `input(json)`, `status()`, `stopped()` (true when the camera
 cannot run on: a lab error, or a host error inside a call), `summary()` and `close()`; its errors `TokenError` (a usage
 error) and `SessionRefused`; the token grammar above; the fields of the step records and of the summary named above;
 `bin/session.mjs`'s options, output and exit status. `input(json)` takes what `POST /api/input` takes, and the summary
