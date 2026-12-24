@@ -1156,6 +1156,17 @@ if (take("a mod's own code in RAM")) {
   r.bad.forEach((x) => console.log('  ', x));
   bad += r.bad.length;
 }
+// a whole OMKit card on E148 from its start to a photo (test_omkitcard.mjs), with OM_OMKIT_CARD and OM_OMKIT_PATCH
+if (take("an OMKit card from start to photo")) {
+  if (process.env.OM_OMKIT_CARD && process.env.OM_OMKIT_PATCH) {
+    const r = await spawnPool(process.execPath, [new URL('../test/test_omkitcard.mjs', import.meta.url).pathname], { env: { ...process.env, OM_EMU_MODEL: 'E148' } });
+    console.log((r.stdout + r.stderr).trim());
+    bad += r.status === 0 ? 0 : 1;
+  } else {
+    console.log('an OMKit card from start to photo on E148: NOT RUN');
+    notRun('an OMKit card from start to photo', 'no card: set OM_OMKIT_CARD and OM_OMKIT_PATCH (test/test_omkitcard.mjs)');
+  }
+}
 // patch overlays (src/fw/patch.mjs, src/lab/patchaudit.mjs): the rules on synthetic blocks, then --patch and --main on
 // E143 through bin/debug.mjs, bin/play.mjs and bin/nav.mjs with a tiny patch file the test writes, and an om3-patch-2
 // file the test writes and its block as --main on E147, in a process of its own (the model is fixed when the lab is
