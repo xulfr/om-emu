@@ -79,6 +79,7 @@ export function indexPages(sim, table, stride, index) {
   const regs = [...Array(stride / 4).keys()].map((k) => sim.u32(table + stride * index + 4 * k) >>> 0).filter((a) => a);
   return { regs, pages: [...new Set(regs.map((a) => (a & ~0xFFF) >>> 0))] };
 }
+// A register page allowed in the lab stub, which keeps what is written to it. Returns the page
 export function allowPage(sim, page, err) {
   let slot = -1;
   for (let i = 0; i < NALLOW && slot < 0; i++) {

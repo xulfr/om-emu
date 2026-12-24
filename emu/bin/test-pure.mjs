@@ -26,6 +26,9 @@
 // the image engine's register file (test_dspeng.mjs dspengUnits, S-DSPENG),
 // unit 11's register file (test_imgpro11.mjs imgpro11Units, S-IMGPRO11),
 // the image engine's emulator on the words fenykl's own Python ran (test_fenykl.mjs fenyklWordUnits),
+// the software OpenVG context (test_openvg.mjs openvgUnits) and the C3D drawing's library over it (test_c3dvg.mjs c3dvgUnits, S-C3DVG),
+// OMKit's effects in RAW, the parts that need no OMKit (test_rawfx.mjs rawfxUnits),
+// the comparison of such an effect with a photo, on a camera made there (test_photocompare.mjs photocompareUnits),
 // unit 12's register file and the pipeline block's still mode (test_imgpro11.mjs stillUnits, S-IMGPRO12, S-PIPESTILL),
 // the lab's baseline JPEG decoder and the pipeline block's register file (test_imgpipe.mjs jpegUnits, imgpipeUnits,
 // S-IMGPIPE), the IMG edge guard's frames over a decode (decodedFitUnits),
@@ -73,6 +76,7 @@
 // the caduceus-om3 release pins' checks on made-up folders (test_caduceus.mjs caduceusUnits), and the session's
 // card:out / card:in tokens (test_nocard.mjs nocardUnits), the MCP server's protocol (test_mcp.mjs mcpUnits), play's WAIT:ms in slices (test_waitslice.mjs waitSliceUnits), and the still's stage builders' read-set bookkeeping and
 // pins (test_stages.mjs stagesUnits, A-STAGEJOB). An update file packed and read back (test_fwcheck.mjs fwcheckUnits).
+// The settings of a photo without taking it, on a synthetic image (test_photosettings.mjs photoSettingsUnits).
 // bin/test.mjs runs all of these too, with everything else (and checks that every unit imported here is called there).
 // Also here and there, the small units: the memory map's rules at addRegion (test_mem.mjs memUnits).
 // The GIO key pins' groups on made-up pins (test_giokeys.mjs gioGroupUnits), and the touch INT's pin 110 in pin 108's
@@ -129,6 +133,10 @@ import { cicUnits } from '../test/test_raw.mjs';
 import { dspengUnits } from '../test/test_dspeng.mjs';
 import { imgpro11Units, stillUnits } from '../test/test_imgpro11.mjs';
 import { fenyklWordUnits } from '../test/test_fenykl.mjs';
+import { openvgUnits } from '../test/test_openvg.mjs';
+import { c3dvgUnits } from '../test/test_c3dvg.mjs';
+import { rawfxUnits } from '../test/test_rawfx.mjs';
+import { photocompareUnits } from '../test/test_photocompare.mjs';
 import { jpegUnits, imgpipeUnits, decodedFitUnits } from '../test/test_imgpipe.mjs';
 import { modpostUnits } from '../test/test_modpost.mjs';
 import { takeReadyUnits } from '../test/test_take_ready.mjs';
@@ -177,6 +185,7 @@ import { caduceusUnits } from '../test/test_caduceus.mjs';
 import { nocardUnits } from '../test/test_nocard.mjs';
 import { waitSliceUnits } from '../test/test_waitslice.mjs';
 import { stagesUnits } from '../test/test_stages.mjs';
+import { photoSettingsUnits } from '../test/test_photosettings.mjs';
 import { fwcheckUnits } from '../test/test_fwcheck.mjs';
 import { replayPhaseTests } from '../test/test_replay_phase.mjs';
 import { memprobeTests, memBoundTests } from '../test/test_memprobe.mjs';
@@ -275,6 +284,7 @@ report('caduceus-om3 release pins: a changed or missing file, an unpinned folder
 report('the session\'s card tokens: card:out, card:in and the second slot\'s, the Player input each sends (test_nocard.mjs)', nocardUnits());
 report('play\'s WAIT:ms in 50 ms slices with the camera application\'s tick between them, on a fake lab, and the controls (test_waitslice.mjs)', waitSliceUnits());
 report('the still\'s stage builders: read sets, pins, the three bodies\' tables and the pins that agree between them (test_stages.mjs, A-STAGEJOB)', stagesUnits());
+report('the settings of a photo without taking it (host/photosettings.mjs, src/fw/photofacts.mjs) on a synthetic image', await photoSettingsUnits());
 report('an update file packed and read back, a head and tail that differ refused, the updater\'s validator found (test_fwcheck.mjs)', await fwcheckUnits());
 report('firmware map units (coverage option, decoder, union, blocks)', fwmapUnits());
 report('SCPU clock, ports, link pins and the sub-CPU (S-SCPUDEV)', scpuUnits());
@@ -300,6 +310,10 @@ report('the RAW codec\'s register file: a run\'s end at the output limit, refusa
 report('the image engine\'s register file: an allowed run\'s end, an abort, refusals (S-DSPENG)', dspengUnits());
 report('unit 11\'s register file: the start pair, the end and its IRQ, refusals (S-IMGPRO11)', imgpro11Units());
 report('the image engine\'s emulator (src/dev/fenykl/) on fenykl\'s recorded words: notes and states as the Python\'s', fenyklWordUnits());
+report('the software OpenVG context against the specification\'s shapes (src/dev/openvg.mjs, A-OVG)', openvgUnits());
+report('the C3D drawing\'s library: the rule that finds its entries, their arguments, a frame\'s bytes and buffers (S-C3DVG)', c3dvgUnits());
+report('OMKit\'s effects in RAW: the program images\' reader, the memory, the bands, the RAW\'s packing (host/rawfx.mjs)', rawfxUnits());
+report('an effect against a photo: the .ORF and JPEG readers, the comparison on a camera made here (host/photocompare.mjs)', photocompareUnits());
 report('unit 12\'s register file and the pipeline block\'s still mode: storage, the still\'s go kept, refusals (S-IMGPRO12, S-PIPESTILL)', stillUnits());
 report('the lab\'s baseline JPEG decoder against the independent one (src/lab/jpeg.mjs, refs/jpeg.mjs)', jpegUnits());
 report('the pipeline block\'s and the JPEG codec\'s register file: a decode, its bytes and end, refusals (S-IMGPIPE)', imgpipeUnits());

@@ -2038,7 +2038,10 @@ export class CamApp {
     const audq = this.s.audio_hw ? this.s.audio_hw.exec_queue() : null;
     if (audq !== null) this.module_queues.delete(audq);
     const c3dq = apiQueues().C3D ?? null;
-    this.c3d = c3dq !== null ? new C3dStandIn(this.s.lab.sim) : null;
+    // with --c3d native the drawing's own tasks take their queues (src/lab/c3dtasks.mjs), and S-C3D's wheel is not drawn
+    const c3dqs = this.s.c3d_tasks?.queues ?? [];
+    for (const q of c3dqs) this.module_queues.delete(q);
+    this.c3d = c3dq !== null && !c3dqs.length ? new C3dStandIn(this.s.lab.sim) : null;
     if (this.s.hdmi_port && audq === null) this.hdmi_aud_install();                // S-HDMIAUD: no AUD_MAIN to answer
     if (this.s.hdmi_port && OUTDEV_SITES.every((a) => !isUnmapped(a)) && (audq !== null || this.hdmi_aud)) this.outdev = [];   // S-OUTDEV's rule
     // A-HDMICAL in every camapp session, not only with --hdmi on: the predicate it answers is also the USB API
@@ -2132,7 +2135,7 @@ export class CamApp {
     const own = lab._sync_send.bind(lab);
     lab._sync_send = (h, r) => {
       const q = r.d0 & 0xFFFF;
-      if (q === fileq || q === uioutq || q === audq) return lab.passthrough(r);   // FILECLBK, UI_OUT and AUD_MAIN reply natively
+      if (q === fileq || q === uioutq || q === audq || c3dqs.includes(q)) return lab.passthrough(r);   // FILECLBK, UI_OUT, AUD_MAIN and the C3D tasks reply natively
       // PLAY_MAIN too, where the play module runs (H-PLAYSTART): the index view's copy of its page to the plane, the
       // play API's PLAY_EXEC command 10 (0x518a96e3; docs/hle-gaps/4.8.md 4.8.37), was answered here undone
       if (this.play_native && q === apiQueues().PLAY_EXEC) { this.log.push(['playsync', `queue ${q} cmd ${r.d1} from ${where(r.mdr)}`]); return lab.passthrough(r); }

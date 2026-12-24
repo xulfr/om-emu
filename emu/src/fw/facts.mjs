@@ -480,6 +480,26 @@ export function resLoader(img, resLoad) {
   return { at, font, images: images[0], string };
 }
 
+// USTART's resource loader (E143 0x501a8ca0, MODELS res_nand.loader; E148 0x50157d16), which reads the resource API's
+// tables from the NAND, by the resource block's index it reads last (resLoader's): the function that ends a return
+// before `clr d0; mov d0,(abs32)` three times, at most LOADER_BACK before that read; and the function that reads
+// (E148 0x50158b08): the one it calls with the length 2048 there, whose one access of the NAND is a read, its
+// operation number a body's own. Returns {loader, read} (disassembly notation); throws where not one is found.
+const LOADER_BACK = 0x300;
+export function resReader(img, resLoad) {
+  const { at } = resLoader(img, resLoad), hits = [];
+  for (let o = Math.max(3, at - LOADER_BACK); o < at; o++) {
+    if ((img[o - 3] === 0xdf || img[o - 3] === 0xde) && img[o] === 0 && [1, 7, 13].every((k) => bytesAt(img, o + k, [0xfc, 0x81]))) hits.push(o);
+  }
+  if (hits.length !== 1) throw new Error(`resReader: ${hits.length} openings before the index read ${h8(at + 0x50000000)}, want one`);
+  let q = at;
+  while (q < at + 0x20 && !bytesAt(img, q, [0x2c, INDEX_READ & 0xff, INDEX_READ >> 8])) q += insnLength(img[q], img[q + 1]);
+  for (q += 3; q < at + 0x30 && !callAt(img, q); ) q += insnLength(img[q], img[q + 1]);
+  const c = callAt(img, q);
+  if (!c) throw new Error(`resReader: no call after the index read's length at ${h8(at + 0x50000000)}`);
+  return { loader: hits[0] + 0x50000000, read: c.to + 0x50000000 };
+}
+
 // Whether the build's menus are the ListMenu framework, whose tab and page tables src/lab/menudata.mjs decodes
 // (src/lab/menu.mjs, fact 'menu.list_menu'): the image holds the trace strings of its tab menu's classes,
 // "Menu_ListMenu_Tab_Menu_VM_Actuator::Initialize .." and "Menu_ListMenu_Tab_Menu_Viewer not supprt .." (E143 block
@@ -8957,6 +8977,147 @@ export function rulePlaces(facts) {
     ...(facts.lens.aperture !== null ? [[LENS_APERTURE_E143, { to: facts.lens.aperture, how: 'aperture-copy' }]] : []),
   ]);
 }
+
+// The C3D drawing's graphics library (src/lab/c3dvg.mjs), read from the image. The vendor's OpenVG / EGL library keeps
+// two tables of {name, function} rows for eglGetProcAddress (E148 0x602939d8 and 0x60293bc0, run-time, D), so every
+// entry has its standard's name on any body that holds the library. A build whose compiler emits CALL enters most of
+// them past the prologue (`movm regs,(sp); add -n,sp`, run by the CALL itself), a pointer at the prologue: `entries` gives
+// each function's place, vgBody below its body and its return's frame.
+// The rest is the application's side, D on E148 1.1:
+//   window   the vendor's native window layer, which has no names: the application's surface set-up is the one place
+//            outside the library that calls eglCreateWindowSurface (0x60cceee0), and of the calls around it the two before
+//            eglGetDisplay are the layer's open (0x613de9ec) and its display (0x613dea5b), the one between eglBindAPI and
+//            eglChooseConfig its window's create (0x613df2a0); in the tear-down (0x60ccf090, the one function that calls
+//            eglDestroyContext) the call before eglTerminate destroys the window (0x613df36f) and the last closes the
+//            layer (0x613dea22). eglGetError is called on failures and passed over. Each as the call's target
+//   buffers  the word of the two display buffers the drawing's START gives, written by the tiny setter
+//            `mov W,a1; mov (a0),d0; mov (4,a0),d1; mov d0,(a1); mov d1,(4,a1); retf` (0x60ccd2e0: 0xa264391c)
+//   present  the application's callback for a finished frame (0x60cd0155: d0 the buffer, d1 the width, a0 the height, a1
+//            the stride, the format on the stack), which keeps the buffer in a word and sends its address on, with the
+//            operands of the one CALL that reaches it. It loads the word's address for its send in a0, or in d1 on E125, E129,
+//            E130, E132, E133, E134 and E137 (E134 0x60cc1c8a, D)
+// Read on 16 bodies (X, test/test_facts.mjs VG_FOUND); E118, E120 and E122 hold no such table (X).
+// Returns undefined on a build without the name tables; throws where a table is there and the rest is not of this form.
+const VG_NAME = /^(egl|vg|vgu)[A-Z][A-Za-z0-9]+$/, VG_ROWS_MIN = 10;
+const PAIR_SETTER = [0xfc, 0xdd, null, null, null, null, 0x70, 0xf8, 0x04, 0x04, 0x61, 0xf8, 0x15, 0x04, 0xde, 0x00, 0x00];
+const FRAME_DONE = [0xfc, 0x81, null, null, null, null, 0x58, 0x08, 0xfc, null, null, null, null, null, null, 0x00];
+export function vgLibrary(img) {
+  const rule = 'vgLibrary', { base } = imageBase(img), inImage = (a) => a >= base && a < base + img.length;
+  const name = (a) => {
+    if (!inImage(a)) return null;
+    let s = ''; for (let o = a - base; o < img.length && img[o] && s.length < 64; o++) s += String.fromCharCode(img[o]);
+    return VG_NAME.test(s) ? s : null;
+  };
+  const row = (o) => { const n = o >= 0 && o + 8 <= img.length ? name(u32(img, o)) : null; return n !== null && inImage(u32(img, o + 4)) ? n : null; };
+  const entries = {};
+  for (const seed of ['eglSwapBuffers', 'vgDrawPath']) {
+    const rows = findString(img, seed, { nul: true, after: true }).flatMap((s) => wordsOf(img, base + s)).filter((o) => row(o) !== null && (row(o - 8) ?? row(o + 8)) !== null);
+    if (!rows.length) return undefined;
+    let from = rows[0], to = rows[0];
+    while (row(from - 8) !== null) from -= 8;
+    while (row(to + 8) !== null) to += 8;
+    const same = (o) => { for (let k = from - rows[0]; k <= to - rows[0]; k += 8) if (row(o + k) !== row(rows[0] + k) || u32(img, o + k + 4) !== u32(img, rows[0] + k + 4)) return false; return true; };
+    if (!rows.every(same)) throw new Error(`${rule}: ${rows.length} tables name ${seed}, want one`);      // a preload's copy of the table is the same
+    if ((to - from) / 8 + 1 < VG_ROWS_MIN) throw new Error(`${rule}: ${seed}'s table has ${(to - from) / 8 + 1} rows`);
+    for (let o = from; o <= to; o += 8) entries[row(o)] = u32(img, o + 4) - base + 0x50000000;
+  }
+  // a call's target is the entry or its body
+  const at = new Map(Object.entries(entries).flatMap(([n, e]) => [[e - 0x50000000, n], [vgBody(img, e).body - 0x50000000, n]]));
+  const lib = Object.values(entries).map((e) => e - 0x50000000), low = Math.min(...lib), high = Math.max(...lib);
+  // the calls into the library and its window layer from outside, in address order: `want` is read around the one call
+  // of n (by the calls alone: a byte search for a function's ends would stop at an operand that looks like a return)
+  const outside = callsWhere(img, (t) => t >= low - VG_NEAR && t <= high + VG_NEAR).filter((c) => (c.at < low - VG_NEAR || c.at > high + VG_NEAR) && at.get(c.to) !== 'eglGetError');
+  const steps = (n, want) => {
+    const sites = outside.flatMap((c, i) => (at.get(c.to) === n ? [i] : []));
+    if (sites.length !== 1) throw new Error(`${rule}: ${sites.length} calls of ${n} outside the library, want one`);
+    const from = sites[0] - want.indexOf(n), s = outside.slice(Math.max(0, from), Math.max(0, from) + want.length), got = s.map((c) => at.get(c.to) ?? '-').join(' ');
+    if (got !== want.map((w) => (w[0] === '=' ? '-' : w)).join(' ') || s.at(-1).at - s[0].at > VG_STEPS_SPAN) throw new Error(`${rule}: the calls around ${n}'s are ${got} over ${s.at(-1).at - s[0].at} bytes`);
+    return Object.fromEntries(want.flatMap((w, i) => (w[0] === '=' ? [[w.slice(1), s[i].to + 0x50000000]] : [])));
+  };
+  const window = {
+    ...steps('eglCreateWindowSurface', ['=open', '=display', 'eglGetDisplay', 'eglInitialize', 'eglBindAPI', '=create', 'eglChooseConfig', 'eglCreateContext', 'eglCreateWindowSurface', 'eglMakeCurrent']),
+    ...steps('eglDestroyContext', ['eglMakeCurrent', 'eglDestroySurface', 'eglDestroyContext', '=destroy', 'eglTerminate', 'eglReleaseThread', '=close']),
+  };
+  const setter = oneAt(img, PAIR_SETTER, rule, 'setters of the display buffers');
+  if (setter === null) throw new Error(`${rule}: no setter of the display buffers`);
+  const done = [];
+  for (let o = img.indexOf(0xfc); o >= 0; o = img.indexOf(0xfc, o + 1)) if (bytesAt(img, o, FRAME_DONE) && (img[o + 9] === 0xdc || img[o + 9] === 0xcd) && (img[o + 14] & 0xfc) === 0xa0 && u32(img, o + 2) === u32(img, o + 10)) done.push(o);
+  if (done.length !== 1) throw new Error(`${rule}: ${done.length} callbacks for a finished frame, want one`);
+  const swaps = callsWhere(img, (t) => t === done[0]);
+  if (swaps.length !== 1) throw new Error(`${rule}: the callback for a finished frame has ${swaps.length} callers, want one`);
+  const c = swaps[0].at, k = img[c] === 0xdd ? 5 : 3;
+  return { entries, window, buffers: u32(img, setter + 2), present: { fn: done[0] + 0x50000000, mask: img[c + k], size: img[c + k + 1] } };
+}
+const VG_NEAR = 0x10000, VG_STEPS_SPAN = 0x400;
+// The body of a function that may open with `movm regs,(sp)` and `add -n,sp` (n of 8 or 16 bits): {body, mask, size}, its place after them
+// (the address its CALLs name) and the operands of its own `ret regs,size`: size is n and the registers' four bytes
+// each. A function with neither gives itself, 0 and 0 (its return is `rets` or a retf)
+export function vgBody(img, fn) {
+  let o = fn - 0x50000000, mask = 0, size = 0;
+  if (img[o] === 0xcf) {
+    mask = img[o + 1]; o += 2;
+    if (mask & 0x0f) throw new Error(`vgBody: ${h8(fn)} saves registers other than d2, d3, a2 and a3`);
+    for (let b = mask; b; b &= b - 1) size += 4;
+  }
+  if (img[o] === 0xf8 && img[o + 1] === 0xfe && img[o + 2] >= 0x80) { size += 0x100 - img[o + 2]; o += 3; }
+  else if (img[o] === 0xfa && img[o + 1] === 0xfe && img[o + 3] >= 0x80) { size += 0x10000 - (img[o + 2] | img[o + 3] << 8); o += 4; }
+  return { body: o + 0x50000000, mask, size };
+}
+
+// The tasks that run the C3D drawing (src/lab/c3dtasks.mjs), read from the image. USTART starts four, each logged by its
+// name (PLAY_START's form, E148 0x601b2887..0x601b28df, run-time, D): "C3D" (the GUI's requests; E148 task 0x44) and
+// "C3D_EXE_BRIDGE" (0x47) on CPU 0, "C3D_EXE" (0x1002) and "C3D_UPDATE" (0x1004) on CPU 1. Just before them it calls
+// five inits: the GPU's clock and reset, then one a task that begins by loading the id word of the queue the task
+// receives from, `movhu (W),d0`.
+//   inits    the five, in USTART's order
+//   tasks    by name {word (the task's id word), id, entry, pri, stack, queue (its queue's id word)}: the entry, the
+//            priority and the stack from the task table's record {0, id, 0, 0, entry, pri, stack, 0}; the queue the one
+//            of the four words the task's own code loads first
+//   helper   the entry of the task C3D_EXE creates for the library's command lists ("DMP_RD_MGR", E148 0x613e4890), in
+//            the function its entry calls first
+//   gpu      the page of the GPU's clock and reset registers (E148 0x9c204000), the one the first init writes
+//   flushes  the return addresses of the calls of `flush` (the kernel's cache flush) from the drawing's code, which lies
+//            from the lowest of the inits to the highest
+// Read on all 19 bodies (X, test/test_facts.mjs C3D_FOUND). Undefined on a build without the starts. Throws where the starts are there and the rest is not of this form.
+const C3D_TASKS = ['C3D', 'C3D_EXE_BRIDGE', 'C3D_EXE', 'C3D_UPDATE'], C3D_INITS = 5, C3D_SPAN = 0x200;
+export function c3dTasks(img, flush = null) {
+  const rule = 'c3dTasks', { base } = imageBase(img), inImage = (a) => a >= base && a < base + img.length;
+  const no = (what) => { throw new Error(`${rule}: ${what}`); };
+  const starts = [];
+  for (const name of C3D_TASKS) {
+    const at = findString(img, name, { nul: true, after: true }).flatMap((s) => wordsOf(img, base + s)).map((o) => o - PLAY_START_NAME - 2)
+      .filter((o) => bytesAt(img, o, PLAY_START) && bytesAt(img, o + PLAY_START_NAME, [0xfc, 0xdc]));
+    if (at.length > 1) no(`${at.length} starts of ${name}, want one`);
+    if (at.length) starts.push({ name, at: at[0], word: u32(img, at[0] + 2) });
+  }
+  if (!starts.length) return undefined;
+  if (starts.length !== C3D_TASKS.length || starts.some((s, i) => i && s.at !== starts[i - 1].at + PLAY_START_STEP)) no(`the starts ${starts.map((s) => `${s.name} ${h8(s.at + 0x50000000)}`).join(', ')} are not four in a row`);
+  const inits = Array.from({ length: C3D_INITS }, (_, i) => callAt(img, starts[0].at - 7 * (C3D_INITS - i)));
+  if (inits.some((c) => c?.len !== 7)) no('no five init calls before the starts');
+  const word = (a) => (inImage(a) ? img[a - base] | img[a - base + 1] << 8 : no(`the id word ${h8(a)} is outside the image`));
+  const queues = inits.slice(1).map((c) => (bytesAt(img, c.to, [0xfc, 0xac]) ? u32(img, c.to + 2) : no(`the init ${h8(c.to + 0x50000000)} does not begin with a queue's id word`)));
+  const tasks = Object.fromEntries(starts.map((s) => {
+    const id = word(s.word), recs = wordsOf(img, id).filter((o) => o >= 4 && u32(img, o - 4) === 0 && u32(img, o + 4) === 0 && u32(img, o + 8) === 0 && inImage(u32(img, o + 12)) && u32(img, o + 24) === 0);
+    if (recs.length !== 1) no(`${recs.length} task records of ${s.name} (${id}), want one`);
+    const [entry, pri, stack] = [12, 16, 20].map((k) => u32(img, recs[0] + k)), e = entry - base;
+    let queue = null;
+    for (let o = e; o < e + C3D_SPAN && queue === null; o++) if (bytesAt(img, o, [0xfc, 0xac]) && queues.includes(u32(img, o + 2))) queue = u32(img, o + 2);
+    if (queue === null) no(`${s.name} receives from none of the queues ${queues.map(h8).join(' ')}`);
+    return [s.name, { word: s.word, id, entry: e + 0x50000000, pri, stack, queue }];
+  }));
+  if (new Set(Object.values(tasks).map((t) => t.queue)).size !== queues.length) no('two tasks receive from one queue');
+  const firstCall = (o, span) => { for (let p = o; p < o + span; p++) { const c = callAt(img, p); if (c && c.to > 0 && c.to < img.length) return c.to; } return no(`no call at ${h8(o + 0x50000000)}`); };
+  const sub = firstCall(tasks.C3D_EXE.entry - 0x50000000, 0x20), helpers = [];
+  for (let o = sub; o < sub + 0x100 && o + sub < 2 * img.length; o++) if (bytesAt(img, o, [0xfc, 0xdd]) && inImage(u32(img, o + 2))) helpers.push(u32(img, o + 2));
+  if (helpers.length !== 1) no(`${helpers.length} task entries in ${h8(sub + 0x50000000)}, want one`);
+  const gpuInit = firstCall(inits[0].to, 8), pages = new Set();
+  for (let o = gpuInit; o < gpuInit + 0xA0; o++) if (bytesAt(img, o, [0xfc, 0x81]) && !inImage(u32(img, o + 2))) pages.add((u32(img, o + 2) & ~0xFFF) >>> 0);
+  if (pages.size !== 1) no(`the GPU's init ${h8(gpuInit + 0x50000000)} writes ${pages.size} register pages, want one`);
+  const lo = Math.min(...inits.map((c) => c.to)), hi = Math.max(...inits.map((c) => c.to));
+  const flushes = flush === null ? [] : callsWhere(img, (t) => t === flush - 0x50000000).filter((c) => c.at >= lo && c.at < hi).map((c) => c.at + callAt(img, c.at).len + 0x50000000);
+  return { tasks, inits: inits.map((c) => c.to + 0x50000000), helper: helpers[0] - base + 0x50000000, gpu: [...pages][0], flushes };
+}
+
 // placedRulePlaces(facts, e143, place), from readPlacedFacts' result (e143: E143's main block; place: the port's
 // place(), E143 address -> {to} or null): E143's AE init at the one the interpolation's wrapper follows (aeInit, how
 // 'ae-wrapper') or at the row form's (aeRows, 'ae-rows'), and there the exposure plan at the block its calculation

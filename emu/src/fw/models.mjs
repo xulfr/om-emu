@@ -1122,6 +1122,20 @@ export const MODELS = {
     // through E144 (port_via): the map from E144 pairs 9.50M instructions with 41 conflicts, the one from E143 2.47M
     // with 66 (X: port.json port_via.map and map, bin/port.mjs), and the OM-5 it succeeds has the same main block size
     // and its resource block at the same file offset
+    // the image engine's jobs 0-18, as E137's (its comment says what each fact is). The routines have E137's code but for
+    // the packet's register, two more words in it and the addresses; each was found by those bytes, once in the image (D; X: jobs 8 and 6,
+    // test/test_fenykl.mjs --jobs148). Job 13 has a setter that only returns and no wrapper: no program address (null);
+    // OMKit's service puts its own setter there (free)
+    engine: {
+      bank: 0x44300020, programs: [0xa413f540, 0xa4190d40, 0xa41ec140, 0xa4205540, 0xa4219d40, 0xa422b540, 0xa4237540,
+        0xa423c540, 0xa424b540, 0xa424d140, 0xa4285540, 0xa4297540, 0xa429bd40, null, 0xa42a7d40, 0xa42ea940, 0xa42f3940,
+        0xa431d540, 0xa4324d40],
+      wrappers: [0x5030b88e, 0x5030b89b, 0x5030b8a9, 0x5030b8f0, 0x5030b937, 0x5030b97e, 0x5030b9ce, 0x5030ba1e,
+        0x5030ba65, 0x5030bb08, 0x5030bb50, 0x5030bb5e, 0x5030bba6, null, 0x5030bbb4, 0x5030bbfc, 0x5030bc44, 0x5030bc8e,
+        0x5030bcd8],
+      load: 0x5015832a, submit: 0x5030bd3c, alloc: 0x5000287a, start: 0x5030cd34, status: 0x5030cc7f,
+      finisher: 0x5030cc63, stop: 0x5030cc24, setters: 0x61e3aeac, slots: 0x8ff001ac, words: 19, free: 13,
+    },
     port_via: 'E144',
     // E144's knobs this body takes through that map (src/fw/knobs.mjs; src/fw/ports.mjs KNOBS): its state block's save
     // 0x50003c39 has E144's 0x50003a64 line for line (its first read 0x50003c3d is of 0x61e5d500 where E144's 0x50003a66
@@ -1321,14 +1335,15 @@ export const MODELS = {
     // through load (bit 1 << job of the reload mask) and calls submit (job, 0, record, flags), which copies 17 words of
     // the record into a packet from alloc and posts it to CPU 1 (D). start (a0 = packet + 8, d0 = 0, d1 = 1) calls the
     // job's setter from the table at setters, status reads the slot, finisher completes it, stop clears it (D, X: job
-    // 8 end to end). slots: the word per engine slot the start and status read the running packet from (D)
+    // 8 end to end). slots: the word per engine slot the start and status read the running packet from (D). words: the record's words that
+    // submit copies, the job and its flag bytes after them (the packet's size at 0x502f75d1: 4 x words + 8, D)
     engine: {
       bank: 0x45b20020, programs: [0xa411f540, 0xa4170d40, 0xa41cc140, 0xa41e5540, 0xa41f9d40, 0xa420b540, 0xa4217540,
         0xa421c540, 0xa422b540, 0xa422d140, 0xa4265540],
       wrappers: [0x502f72e1, 0x502f72ee, 0x502f72fc, 0x502f7343, 0x502f738a, 0x502f73d1, 0x502f7421, 0x502f7471,
         0x502f74b8, 0x502f755b, 0x502f75a3],
       load: 0x50146040, submit: 0x502f75cb, alloc: 0x50002327, start: 0x502f8539, status: 0x502f8484,
-      finisher: 0x502f8468, stop: 0x502f8429, setters: 0x61e92ff0, slots: 0x8ff001b0,
+      finisher: 0x502f8468, stop: 0x502f8429, setters: 0x61e92ff0, slots: 0x8ff001b0, words: 17,
     },
     // the map from E144 pairs 7.94M instructions with 107 conflicts, the one from E139 7.43M with 99; through E144, 119
     // of the overrides carry (66 not null), 14 against the direct map's answer and 12 fail, through E139 109 (64), 15
