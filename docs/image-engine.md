@@ -140,5 +140,43 @@ On a tree from before patch 0056 the test fails on the doubled ray, on the rays'
 darkening, as it should.
 
 **What this does not prove.** The limits are the look the tree's headers describe, on the emulator. No camera's picture
-has been compared, and the instruction rules were measured on another body, not on the OM-5 Mark II. The smallest camera
-check is one tripod scene with a lamp and a grey card, shot as RAW + JPEG with the effect off, off again and on.
+has been compared, and the instruction rules were measured on another body, not on the OM-5 Mark II. The next section is
+the way to settle it.
+
+### Against a photo
+
+`emu/bin/photocompare.mjs` measures how close an effect is to the camera's. One RAW + JPEG press with the effect on is
+enough, because OMKit never writes the .ORF's data (D, `fxraw.c`): the .ORF is the picture without the effect, the JPEG
+the one with it. The emulator runs the effect on the .ORF, and its result is held against the JPEG.
+
+    node emu/bin/photocompare.mjs --on P1.ORF,P1.JPG --off P2.ORF,P2.JPG --star 3 --omkit DIR --out OUT
+
+**The smallest camera check:** on a tripod, a small bright lamp in front of a wall that falls from light into shadow, with a
+few coloured things in view, so that every tone is there; RAW + JPEG at full size, a neutral picture mode, normal gradation, no film look and no grain; one press with the effect
+off and one with it on. The press with it off also gives the noise. Star Light and halation can do without it, glow
+cannot, since it reaches the whole picture.
+
+It prints, over the cells of 8x8 pixels where the emulator expects an effect, in the JPEG's 0..255 codes:
+
+| Number | Meaning |
+|---|---|
+| the camera's effect, the emulator's, their difference | rms sizes |
+| noise and fit elsewhere | the same measure where no effect is expected; an effect under three times this is not judged |
+| left out | cells whose tones the fitted picture hardly has, and cells near white, where the strength cannot be seen |
+| strength | the camera's effect in units of the emulator's. It is in the JPEG's codes, not in light: 60 % of the light came out as 0.76 in the trial below |
+| the shapes agree | 1 when the two have one shape, whatever their strength |
+| accounts for | the part of the camera's effect that the emulator's takes away: 100 % is a perfect match |
+
+- **H-PHOTODEV**: the camera's development is not modelled but fitted: the picture's place (shift, scale, distortion), a
+  3x3 matrix that keeps white and a curve for each colour. Local steps such as noise reduction, sharpening and shading
+  correction are not in it; they show up as noise. An effect that the development itself changes with the picture (an
+  automatic gradation) would be counted as the effect's.
+- **The balance's unit** (?): OMKit read on an OM-5 Mark II that the .ORF's tag equals the frame's balance in 128ths, and
+  LibRaw takes 256ths. A balance that makes no sense in 128ths is refused; `--wb` gives it.
+- **The .ORF's compression** is read by its published rule. LibRaw 0.20.2's routine gives the same values on a strip made
+  here. No OM-5 Mark II file has been tried (?).
+- The comparison itself is checked on a camera made in the test: it finds the strength it was given, half of it, a wider
+  ray, a ray in another place and a missing effect. A trial at full size (X, 2026-12-24) used a drawn scene, a made-up
+  matrix, curve and noise, and JPEGs written by Pillow: with Star Light at the emulator's own strength the emulator
+  accounted for 99.3 % of it with two presses and 97.5 % with one. That shows the measuring works, and nothing about a
+  camera.
