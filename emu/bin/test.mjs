@@ -1724,6 +1724,16 @@ if (take("the OM-5 II's choice screens and viewfinder")) {
   failed.forEach((x) => console.log('  ', x));
   bad += rs.filter((r) => r.status !== 0).length;
 }
+// the settings of a photo without taking it (test_photosettings.mjs): the units on a synthetic image, then the photo
+// tokens in an E148 session in a process of its own
+if (take("photo settings without a shot")) {
+  const { photoSettingsUnits } = await import('../test/test_photosettings.mjs');
+  const u = await photoSettingsUnits();
+  const r = await spawnPool(process.execPath, [new URL('../test/test_photosettings.mjs', import.meta.url).pathname, '--session'], { env: { ...process.env, OM_EMU_MODEL: 'E148' } });
+  console.log(`photo settings without a shot: units ${u.checks - u.bad.length}/${u.checks}, E148 ${r.status === 0 ? 'ok' : 'FAILED'}`);
+  [...u.bad, ...(r.status === 0 ? [] : (r.stdout + r.stderr).trim().split('\n'))].forEach((x) => console.log('  ', x));
+  bad += u.bad.length + (r.status === 0 ? 0 : 1);
+}
 // a power-on with the first card slot empty and the media status around a removal (test_nocard.mjs): its units, E143
 // here, E147 in a process of its own
 if (take("no card at the start, the media status")) {
