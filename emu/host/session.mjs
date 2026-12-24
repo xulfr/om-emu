@@ -82,6 +82,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { UsageError, intValue } from '../checks/lib/args.mjs';
+import { readPhoto, photoValue, PhotoRefused, NAME as PHOTO_NAME } from './photosettings.mjs';
 
 export const PRESS_MS = 150, HOLD_MS = 2000, SETTLE_MS = 600, DIAL_MAX = 8, READ_MAX = 0x10000;
 export const DRAG_MS = 300;             // touch:X,Y-X2,Y2's time on the panel, a move each WAIT_SLICE_MS of it
@@ -150,7 +151,7 @@ const PLAY_TOKEN = /^(?:(?:WAIT|WAIT_UNTIL|EV|SET|CLOCK|GET|XCALL|WINDOWS):\S+|O
 // play's tokens that are harness inputs, not the camera's (the summary lists them): a GUI event posted, a setting
 // set through its native setter, the clock set, a native call of the lab's
 const HARNESS_TOKEN = /^(?:EV:|SET:|CLOCK:|XCALL:|OPEN$|CLOSE$)/;
-const RESERVED = ['wait', 'hold', 'tilt', 'touch', 'scene', 'usb', 'hdmi', 'switch', 'restart', 'shot', 'read', 'dump', 'write', 'call', 'setting', 'exif', 'expect', 'core', 'trace', 'break', 'resume'];
+const RESERVED = ['wait', 'hold', 'tilt', 'touch', 'scene', 'usb', 'hdmi', 'switch', 'restart', 'shot', 'read', 'dump', 'write', 'call', 'setting', 'photo', 'exif', 'expect', 'core', 'trace', 'break', 'resume'];
 // a setting as a token gives it: an id (decimal or 0x) or a name of the firmware's own (MODE_MOVIE), resolved per body
 // by openSession (src/fw/setnames.mjs; the names read from the user's firmware, host/setnames.mjs)
 const SETTING = '(?:\\d+|0x[0-9a-fA-F]+|[A-Z][A-Z0-9_]*)';
@@ -256,6 +257,8 @@ export function parseToken(t) {
   if ((m = /^write:([^=]+)=(.*)$/.exec(t))) return step('write', { addr: addrOf(t, m[1], 'the address'), hex: hexOf(t, m[2]) });
   if ((m = new RegExp(`^setting:(${SETTING})$`).exec(t))) return step('setting', { setting: settingOf(m[1]) });
   if (/^setting(?::|$)/.test(t)) throw new TokenError(`${t}: setting:ID or setting:NAME (setting:44, setting:MODE_MOVIE)`);
+  if (t === 'photo' || t === 'photo:steps') return step('photo', { steps: t !== 'photo' });
+  if (/^photo:/.test(t)) throw new TokenError(`${t}: photo or photo:steps`);
   if ((m = /^call:@(.+)$/.exec(t))) return step('call', { file: m[1] });      // the request's JSON (read once the lab is in)
   if ((m = /^call:([^:]+)(?::(.*))?$/.exec(t))) {
     const regs = {}, stops = [];
@@ -317,7 +320,7 @@ export function parseToken(t) {
     return step('dial', { id: m[1], detents: n });
   }
   if (new RegExp(`^${ID}$`).test(t)) return step('press', { id: t });
-  throw new TokenError(`${t}: not a token (keys and KEY:down|up, hold:KEY[:MS], DIAL:+N|-N, wait:MS, tilt:roll=R[,pitch=P], touch:X,Y[:MS]|X,Y-X2,Y2[:MS]|down:X,Y|move:X,Y|up:X,Y, scene:on|off|KEY=VALUE[,..], usb:plug|unplug, hdmi:plug|unplug, play's WAIT:/EV:/SET:/... tokens, switch:ID=V|+N|-N, power:off, restart[:card=FILE], card:out|in[:2], card:in:2:size=GIB, shot:[hdmi:]FILE.png, read:ADDR:LEN, dump:ADDR:LEN:FILE, write:ADDR=HEX, call:FN[:d0=..,mdr=..,entry=..,stop=..], call:@FILE, setting:ID|NAME, card-ls, card-get:DOS=LOCAL, exif:DOS, expect:..., trace:PC[@CORE][,PC..][:stack=N]|mem:ADDR:LEN[:r|w|rw]|off, break:..., resume, core:N)`);
+  throw new TokenError(`${t}: not a token (keys and KEY:down|up, hold:KEY[:MS], DIAL:+N|-N, wait:MS, tilt:roll=R[,pitch=P], touch:X,Y[:MS]|X,Y-X2,Y2[:MS]|down:X,Y|move:X,Y|up:X,Y, scene:on|off|KEY=VALUE[,..], usb:plug|unplug, hdmi:plug|unplug, play's WAIT:/EV:/SET:/... tokens, switch:ID=V|+N|-N, power:off, restart[:card=FILE], card:out|in[:2], card:in:2:size=GIB, shot:[hdmi:]FILE.png, read:ADDR:LEN, dump:ADDR:LEN:FILE, write:ADDR=HEX, call:FN[:d0=..,mdr=..,entry=..,stop=..], call:@FILE, setting:ID|NAME, photo[:steps], card-ls, card-get:DOS=LOCAL, exif:DOS, expect:..., trace:PC[@CORE][,PC..][:stack=N]|mem:ADDR:LEN[:r|w|rw]|off, break:..., resume, core:N)`);
 }
 // A call:@FILE token's request: the file's text (name: the file, for the refusals) as a JSON object of the call op's
 // fields (CALL_FILE_KEYS; src/debug/call.mjs checks their values), else TokenError
@@ -334,13 +337,14 @@ function parseExpect(t) {
   if ((m = /^expect:gui([=~])(.+)$/.exec(t))) return { what: 'gui', op: m[1], text: m[2] };
   if ((m = /^expect:mem:([^=!]+)(!?=)(.*)$/.exec(t))) return { what: 'mem', addr: addrOf(t, m[1], 'the address'), op: m[2], hex: hexOf(t, m[3]) };
   if ((m = new RegExp(`^expect:setting:(${SETTING})(!?=)(-?(?:\\d+|0x[0-9a-fA-F]+))$`).exec(t))) return { what: 'setting', setting: settingOf(m[1]), op: m[2], value: m[3].startsWith('-') ? -Number(m[3].slice(1)) : Number(m[3]) };
+  if ((m = new RegExp(`^expect:photo:(${PHOTO_NAME})(!?=)(-?(?:\\d+|0x[0-9a-fA-F]+))$`).exec(t))) return { what: 'photo', name: m[1], op: m[2], value: m[3].startsWith('-') ? -Number(m[3].slice(1)) : Number(m[3]) };
   if ((m = /^expect:card:(.+)$/.exec(t))) return { what: 'card', path: dosPath(t, m[1]) };
   if ((m = /^expect:standin:([A-Z0-9][A-Z0-9-]*)$/.exec(t))) return { what: 'standin', name: m[1] };
   if ((m = /^expect:exif:([^:]+):([A-Za-z0-9]+)([=~])(.*)$/.exec(t))) {
     if (!FIELD_NAMES.has(m[2])) throw new TokenError(`${t}: field ${m[2]} is not one of ${[...FIELD_NAMES].join(', ')}`);
     return { what: 'exif', path: dosPath(t, m[1]), field: m[2], op: m[3], text: m[4] };
   }
-  throw new TokenError(`${t}: expect:gui=NAME|~TEXT, expect:mem:ADDR=HEX|!=HEX, expect:setting:ID|NAME=V|!=V, expect:card:DOS/PATH, expect:standin:NAME, expect:exif:DOS/PATH:FIELD=TEXT|~TEXT`);
+  throw new TokenError(`${t}: expect:gui=NAME|~TEXT, expect:mem:ADDR=HEX|!=HEX, expect:setting:ID|NAME=V|!=V, expect:photo:SETTING=V|!=V, expect:card:DOS/PATH, expect:standin:NAME, expect:exif:DOS/PATH:FIELD=TEXT|~TEXT`);
 }
 
 // A step's Player inputs (play's POST /api/input documents) for the kinds that are inputs; settle: the lab time after a
@@ -394,7 +398,7 @@ export function stepInputs(st, settle = SETTLE_MS) {
 }
 
 // An expect against what the session shows: null when it holds, else what was found. got: {gui, mem(addr, len) ->
-// hex, card(path) -> entry or null, exif(path) -> fields or null, standins: [...]}
+// hex, photo() -> readPhoto's report, card(path) -> entry or null, exif(path) -> fields or null, standins: [...]}
 export function expectFails(e, got) {
   const text = (op, have, want) => (op === '=' ? have === want : typeof have === 'string' && have.includes(want));
   if (e.what === 'gui') return text(e.op, got.gui, e.text) ? null : `GUI ${JSON.stringify(got.gui)}, want ${e.op === '=' ? '' : 'one containing '}${JSON.stringify(e.text)}`;
@@ -405,6 +409,11 @@ export function expectFails(e, got) {
   if (e.what === 'setting') {
     const r = got.setting(e.id ?? e.setting);
     return (r.value === e.value) === (e.op === '=') ? null : `setting ${r.id}${r.name ? ` (${r.name})` : ''} reads ${r.value}${r.value_name ? ` (${r.value_name})` : ''}, want ${e.op === '=' ? '' : 'anything but '}${e.value}`;
+  }
+  if (e.what === 'photo') {
+    const r = got.photo(), v = photoValue(r, e.name);
+    if (v === undefined) return `the photo's settings have no ${e.name}${e.name.startsWith('request.') ? `: ${r.why.request}` : ` (they have ${Object.keys(r.settings).join(', ')})`}`;
+    return (v === e.value) === (e.op === '=') ? null : `the photo's ${e.name} is ${v}, want ${e.op === '=' ? '' : 'anything but '}${e.value}`;
   }
   if (e.what === 'card') return got.card(e.path) ? null : `no ${e.path} on the card`;
   if (e.what === 'standin') return got.standins.includes(e.name) ? null : `${e.name} is not among the stand-ins in use`;
@@ -448,7 +457,7 @@ const writeLocal = (file, bytes) => {
 
 export async function openSession(o = {}) {
   if (o.model) process.env.OM_EMU_MODEL = o.model;      // effective only before the lab's first import
-  const { MODEL, MODEL_INFO } = await import('../src/fw/model.mjs');
+  const { MODEL, MODEL_INFO, IMAGE_BASE, fact } = await import('../src/fw/model.mjs');
   if (o.model && o.model !== MODEL) throw new SessionRefused(`model ${o.model}: the lab in this process is ${MODEL}'s (fixed at its first import; another model needs another process)`);
   const E = await import('../checks/lib/env.mjs');
   const { PatchRefused, patchLine } = await import('../src/fw/patch.mjs');
@@ -468,6 +477,7 @@ export async function openSession(o = {}) {
   const { HAS_TOUCH } = await import('../src/lab/display.mjs');
   const { BODY_ALIASES } = await import('../src/lab/playui.mjs');
   const { STORAGE } = await import('../src/lab/storage.mjs');
+  const { REC_FILE_E143 } = await import('../src/fw/facts-const.mjs');
   const { nvramUnsupported } = await import('../src/lab/menu.mjs');
   const { LabError, ValueError } = await import('../src/lab/errors.mjs');
   const { memoryCard, SdCard, cardSectors } = await import('../src/lab/sdcard.mjs');
@@ -866,6 +876,22 @@ export async function openSession(o = {}) {
       ...(overlap.length ? { unloaded: overlap.map((g) => ({ lo: h8(Math.max(g.lo, st.addr)), hi: h8(Math.min(g.hi, hi)), kind: g.kind ?? 'gap' })), fill: `0x${un.fill.toString(16)}` } : {}) });
   };
 
+  // photo, expect:photo: the settings a photo taken now would be made with (host/photosettings.mjs), the calls listed
+  const photo = (steps = false) => {
+    if (!pl?.session) throw new SessionRefused(`no session (${pl?.phase ?? 'none'})`);
+    if (held) throw new SessionRefused('photo: not at a debug stop (the stand-ins its calls reach are in the middle of the tick); resume first');
+    const make = fact('rec_file', REC_FILE_E143)?.jpeg?.make_image;
+    try {
+      return readPhoto({ image: E.loadImage(), base: IMAGE_BASE, make: make ? make - 0x50000000 : null, steps,
+        read: (addr, len) => Uint8Array.from(Buffer.from(memHex(addr, len), 'hex')),
+        call: (q) => {
+          const r = debugOp('call', q);
+          calls.push({ step: running.step, fn: r.fn.notation, via: 'photo' });
+          return r;
+        } });
+    } catch (e) { if (e instanceof PhotoRefused) throw new SessionRefused(`photo: ${e.message}`); throw e; }
+  };
+
   // one step: its record (the JSON line); a failure ends the run
   const run = (st) => {
     const rec = { step: records.length, token: st.text, ok: true };
@@ -906,7 +932,8 @@ export async function openSession(o = {}) {
         rec.size = [frame.w, frame.h];
         rec.device = frame.device;
         rec.source = frameSource(frame.device, !!pl.scene_used);     // what the picture is, in words (src/lab/sources.mjs)
-      } else if (st.kind === 'dump') dump(st, rec);
+      } else if (st.kind === 'photo') rec.photo = photo(st.steps);
+      else if (st.kind === 'dump') dump(st, rec);
       else if (st.kind === 'card-ls') rec.card = listing();
       else if (st.kind === 'card-get') {
         const f = fileBytes(st.path);
@@ -922,7 +949,7 @@ export async function openSession(o = {}) {
         const e = st.expect;
         let read = null;                           // what expect:setting: read, for its record
         const why = expectFails(e, { gui: pl?.session ? (pl.publish_status(), pl.status_doc.gui_name ?? null) : null, mem: memHex,
-          card: (p) => find(p), exif: (p) => exifOf(p)?.fields ?? null, standins: pl ? pl.stand_ins_in_use() : [],
+          photo, card: (p) => find(p), exif: (p) => exifOf(p)?.fields ?? null, standins: pl ? pl.stand_ins_in_use() : [],
           setting: (v) => (read = debugOp('setting', { setting: v }).setting) });
         if (e.what === 'setting') rec.setting = { id: e.id, name: e.name, ...(read ? { value: read.value, value_name: read.value_name ?? null } : {}) };
         rec.expect = e.what;
