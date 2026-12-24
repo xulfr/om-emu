@@ -23,7 +23,7 @@
 //   (src/lab/strict.mjs; absent: OM_STRICT), cpuFaults 'lenient'|'strict'|'report' (src/core/cpufaults.mjs; lenient,
 //   the default, gives the summary's cpu_faults), creativeDial K, held [KEY...] (keys held down at power-on, released once
 //   the start is done: H-STARTKEY reads MENU's), a15 'auto'|'off'|'on' and device 'tft'|'evf' (play's --a15
-//   and --device), hdmi 'off'|'on' (play's --hdmi: the HDMI port, off by default; the hdmi: and shot:hdmi: tokens need it), rotate 'auto'|'off'|'on' (play's --rotate: PER_ROTATE natively, H-ROTINIT; auto, the default, on where the body
+//   and --device), hdmi 'off'|'on' (play's --hdmi: the HDMI port, off by default; the hdmi: and shot:hdmi: tokens need it), c3d 'stand-in'|'native' (play's --c3d: the camera's own C3D drawing, src/lab/c3dtasks.mjs; reads the .BIN), rotate 'auto'|'off'|'on' (play's --rotate: PER_ROTATE natively, H-ROTINIT; auto, the default, on where the body
 //   has it: E143, E146, E147), cpu2 'auto'|'stand-in'|'native', camapp 'auto'|'1'|'2'|'3' (auto, the default: 3 on E143, 1 elsewhere), playNative 'auto'|'on'|'off'
 //   (play's --cpu2, --camapp and --play-native), irq 'any' (play's --irq, interrupt acceptance at every instruction
 //   boundary PSW allows; the TB-layout look model, tb, was removed on 2026-12-14),
@@ -74,7 +74,8 @@
 //   status()     the Player's status document (play's GET /api/status)
 //   summary()    {summary, ok, model, patch, patch_audit, stand_ins, pokes, harness_inputs, calls, card, nvram, errors,
 //                steps, failed, traces ({armed: the arming steps, now, counts, hits_dropped, stops} or null),
-//                ended_at_stop ({step, token, kind, pc, lab_ns} or null)}
+//                ended_at_stop ({step, token, kind, pc, lab_ns} or null); with c3d 'native' c3d ({tasks, swaps, draws, errors,
+//                pictures, flushes, resources}: src/lab/c3dtasks.mjs status)}
 //   close()      the session closed, --card-get's files copied off, the logs written; the summary
 // Node-only (host/).
 import fs from 'node:fs';
@@ -612,6 +613,8 @@ export async function openSession(o = {}) {
   if (!['fail', 'report'].includes(osdPolicy)) throw new TokenError(`--osd-errors ${osdPolicy}: fail or report`);
   if (!['fail', 'restart'].includes(resetPolicy)) throw new TokenError(`--on-reset ${resetPolicy}: fail or restart`);
   if (!['auto', 'off', 'on'].includes(a15Arg)) throw new TokenError(`--a15 ${a15Arg}: auto, off or on`);
+  const c3dArg = o.c3d ?? 'stand-in';
+  if (!['stand-in', 'native'].includes(c3dArg)) throw new TokenError(`--c3d ${c3dArg}: stand-in or native`);
   if (!['auto', 'off', 'on'].includes(rotateArg)) throw new TokenError(`--rotate ${rotateArg}: auto, off or on`);
   if (!['tft', 'evf'].includes(deviceArg)) throw new TokenError(`--device ${deviceArg}: tft or evf`);
   if (deviceArg === 'evf' && BY_ID.get('eye').status === 'not-wired') throw new TokenError(`--device evf: ${BY_ID.get('eye').reason} to start on`);
@@ -682,12 +685,13 @@ export async function openSession(o = {}) {
   if (strictLog) say(`strict: on (misaligned accesses, stores into the code image, reads of boot-copied or unloaded image words${strictLog.cacheOpts ? '; the data-cache model: stale cached reads, lost write-backs, stale uncached reads' : ''}; src/lab/strict.mjs)`);
   // the Player's options and env, as play's lab worker makes them (host/labworker.mjs), idle off
   const a = { ...PLAYER_PARSER, no_browser: true, idle: 'off', debug_api: true, out: out ?? '<out>', no_wait_on_error: true, hdmi: hdmiArg, audio: 'auto', rotate: rotateArg,
+    ...(c3dArg !== 'stand-in' ? { c3d: c3dArg } : {}),
     take: 'auto', cpu2: cpu2Arg, camapp: camappArg, play_native: playNativeArg, creative_dial: o.creativeDial ?? null, held: (o.held ?? []).map(controlId), a15: a15Arg, device: deviceArg, lang: langArg,
     ...(irqArg !== 'any' ? { irq: irqArg } : {}), time: timeArg, ...(insnNs !== null ? { insn_ns: insnNs } : {}) };
   let frame = null, sessionNo = 0, cpu2Said = false;
   if (!timeOpt) say('time: lab (the lab clock moves only by the lab\'s doorbells; machine-owned time, src/dev/sched.mjs, is the default)');
   else if (insnNs !== null) say(`time: machine at ${timeOpt.nsPerInsn} ns per instruction of every core (--insn-ns; A-INSNTIME, A-CORETIME; src/dev/sched.mjs)`);
-  const baseEnv = { rom, resBlock, nand: nandArg === 'bin' ? await E.loadNandBin() : E.loadNand(), createHash: E.createHash, ...E.scpuEnv(),
+  const baseEnv = { rom, resBlock, nand: nandArg === 'bin' || c3dArg === 'native' ? await E.loadNandBin(c3dArg === 'native') : E.loadNand(), createHash: E.createHash, ...E.scpuEnv(),
     ...(fw ? { patch: fw.summary, patchRanges: fw.changed, stockRom: E.loadImage() } : {}), loaded: o.loaded ?? 'auto', cpuFaults: cpuFaultsArg, ...(secReady ? { secReady } : {}), ...(strictLog ? { strict: strictLog } : { strict: 'off' }),
     deflate: (b, level) => new Uint8Array(zlib.deflateSync(b, { level })), inflate: (b) => new Uint8Array(zlib.inflateSync(b)),
     wallClock: () => Number(process.hrtime.bigint()) / 1e9, debugHost: { holdStop: (r) => holdStop(r), settingNames: () => settingNames(MODEL) },
@@ -1168,7 +1172,7 @@ export async function openSession(o = {}) {
     let cardRows = null;
     if (STORAGE) { try { cardRows = listing(); } catch (e) { if (BUG(e)) throw e; cardRows = { error: e.message }; } }
     return { summary: true, ok: failed === null, model: MODEL, osd_errors_policy: osdPolicy, patch: fw ? patchLine(fw.summary) : null, patch_audit: audit ?? startAudit, stand_ins: [...standins], pokes, harness_inputs: harness, calls, ...(resetPolicy === 'restart' ? { resets } : {}),
-      card: cardRows, card_file: cardFile, nvram: nv.file, errors: [...errors], steps: records.length, failed, ...(strictLog ? { strict: strictLog.doc() } : {}),
+      card: cardRows, card_file: cardFile, nvram: nv.file, errors: [...errors], steps: records.length, failed, ...(pl?.status_doc?.c3d ? { c3d: pl.status_doc.c3d } : {}), ...(strictLog ? { strict: strictLog.doc() } : {}),
       ...(cpuFaultsArg !== 'strict' ? { cpu_faults: cpuFaultsDoc() } : {}),
       traces: armedLog.length ? { armed: armedLog, now: describe(), counts: Object.fromEntries(hitTotals), hits_dropped: hitsDropped, stops: stopCount } : null, ended_at_stop: ended,
       ...(timeOpt ? { time: pl?.session?.lab?.sim?.m?.timeState() ?? null } : {}) };

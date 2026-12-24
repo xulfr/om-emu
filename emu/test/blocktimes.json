@@ -45,7 +45,7 @@
  "the VSC's highlight unit": 58.5,
  "the imgpro unit (S-IMGPRO)": 0,
  "unit 11 (S-IMGPRO11)": 15,
- "the image engine's emulator and E137's jobs": 4.6,
+ "the image engine's emulator, E137's and E148's jobs": 19,
  "the baseline JPEG decoder": 15.5,
  "the TAKE probe (S-TAKEREQ, S-TAKECAM, S-TAKEUSF) in play": 45,
  "the release route to TAKE_EXEC (H-TAKEMAIN, S-THRTAKEOVER) in play": 16.5,

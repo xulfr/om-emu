@@ -45,6 +45,7 @@
 //               uploads against PLANE_FOUND and A() of the AF upload, the output-device
 //               property against PROP_DEVICE_FOUND, the mode dial's table and names against MODE_DIAL_FOUND, the
 //               constructor tables against CTORS_FOUND, A() and their 0xFFFFFFFF ends, and the
+//               C3D drawing's library, its tasks and the resource loader against VG_FOUND, C3D_FOUND and RES_READER_FOUND, the
 //               loader's slots and image-record destinations against A() (src/fw/ports.mjs PORTS); imageView's reads
 //               and its refusal outside the image
 //   node emu/test/test_facts.mjs
@@ -52,6 +53,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { modeDial, pictureErase, nvramStores, queueIds, menuRecords, menuViewerRecord, playDecode, dialRows, dialCounters, dialPost } from '../src/fw/facts.mjs';
 import { PLAY_ISSUE_E143, NVRAM_E143, REGISTRY_INIT_E143, STORE_SAVE_E143, NAND_WRITE_E143, K_CFLUSH_E143, DB_INIT_E143 } from '../src/fw/facts-const.mjs';
+import { vgLibrary, c3dTasks, resReader } from '../src/fw/facts.mjs';
 import { imageBase, funcMovie, movieSecond, ipiTables, resLoader, readFacts, readPlacedFacts, callAt, INDEX_READ, TOUCH_ARGS_E143, DISPLAY_START_E143,
   TOUCH_TASK_QUEUE_E143, TP_FLAG_E143, WATCHDOG_E143, CBS_E143, LENS_ZOOM_TABLE_E143, LENS_APERTURE_E143, LENS_FOCUS_E143, AE_PLAN_E143, AE_PLAN_FIELDS_E143, ANIMATION_END_E143, aePlanCommit, exifShot, lensWords, lensAperture, lensFocus, aePlan, animationEnd, STORAGE_E143, RECORDER_E143, DCF_COUNTS_E143, ERASE_E143, MEDIA_STATUS_E143, MOUNT_STATE_E143, SIO_E143, LENS_DRIVER_E143, POWER_OFF_E143, POWER_LATER_E143, MODE_DIAL_E143,
   PIC_SIZES_E143, PROP_STORE_E143, CTORS_E143, REC_FILE_E143, REC_IMAGE_E143, recImage, recFileQueue, recFileInline, recHeader, recFileFrame, strobeCharge, KCB0_E143, SECTIONS_E143,
@@ -1374,6 +1376,62 @@ const MENU_VAR_SET_E143 = 0x51090EA1;
 const MENU_RECORDS_FOUND = { E143: [[184, 1708, 277, 108], [226, 2428, 277, 108]], E146: [[185, 1708, 278, 108], [227, 2428, 278, 108]],
   E147: [[190, 1932, 283, 124], [232, 2684, 283, 124]], E148: [[192, 1708, 285, 108], [234, 2428, 285, 108]],
   ...Object.fromEntries(['E144', 'E139', 'E134', 'E137', 'E142', 'E140', 'E125', 'E130', 'E133', 'E122', 'E145', 'E129', 'E132', 'E118', 'E120'].map((c) => [c, []])) };
+// The C3D drawing's library (src/fw/facts.mjs vgLibrary): [names in the two tables, vgDrawPath, the window layer's open,
+// display, create, destroy and close, the display buffers' word, the finished frame's callback]. E148's read by hand (D: 0x50cadec0
+// on, 0x50cae070 on, 0x50cac2c0, 0x50caf135) and its session draws through them, as E144's, E134's and E139's do (X); the
+// others as the rule reads them. No table on E118, E120 and E122
+const VG_FOUND = {
+  E125: [147, 0x513762D8, [0x5137A01F, 0x5137A09A, 0x5137A8DF, 0x5137A9AE, 0x5137A05B], 0xA26DA440, 0x50C8D066],
+  E129: [147, 0x5124E298, [0x51251FDF, 0x5125205A, 0x5125289F, 0x5125296E, 0x5125201B], 0xA2AA20F4, 0x50B3CCE4],
+  E130: [147, 0x5124E298, [0x51251FDF, 0x5125205A, 0x5125289F, 0x5125296E, 0x5125201B], 0xA2ABBB04, 0x50BA1132],
+  E132: [147, 0x5124E298, [0x51251FDF, 0x5125205A, 0x5125289F, 0x5125296E, 0x5125201B], 0xA2AA22E4, 0x50B400D6],
+  E133: [147, 0x512E22D8, [0x512E601F, 0x512E609A, 0x512E68DF, 0x512E69AE, 0x512E605B], 0xA2A63F1C, 0x50BBAE1F],
+  E134: [147, 0x51392AD8, [0x513967D1, 0x51396840, 0x51397085, 0x51397154, 0x51396807], 0xA282CEDC, 0x50CA0C6A],
+  E137: [147, 0x5119B4D3, [0x5119F1CC, 0x5119F23B, 0x5119FA80, 0x5119FB4F, 0x5119F202], 0xA25C2B00, 0x50C06808],
+  E139: [147, 0x513674D3, [0x5136B1CC, 0x5136B23B, 0x5136BA80, 0x5136BB4F, 0x5136B202], 0xA26354D8, 0x50C5D717],
+  E140: [147, 0x5133E4D3, [0x513421CC, 0x5134223B, 0x51342A80, 0x51342B4F, 0x51342202], 0xA26A49B4, 0x50C31074],
+  E142: [147, 0x5133E4D3, [0x513421CC, 0x5134223B, 0x51342A80, 0x51342B4F, 0x51342202], 0xA26A4BC0, 0x50C32F08],
+  E143: [146, 0x5177F8F0, [0x51783728, 0x51783797, 0x517840D9, 0x517841A8, 0x5178375E], 0xA320B110, 0x5101D0E4],
+  E144: [147, 0x513B9CD3, [0x513BD9CC, 0x513BDA3B, 0x513BE280, 0x513BE34F, 0x513BDA02], 0xA25F53C0, 0x50CAF458],
+  E145: [147, 0x5127D298, [0x51280F91, 0x51281000, 0x51281845, 0x51281914, 0x51280FC7], 0xA213BA94, 0x50B6C731],
+  E146: [146, 0x517898F0, [0x5178D728, 0x5178D797, 0x5178E0D9, 0x5178E1A8, 0x5178D75E], 0xA320F104, 0x5102739E],
+  E147: [146, 0x51793B60, [0x51797998, 0x51797A07, 0x51798349, 0x51798418, 0x517979CE], 0xA320E778, 0x5103095F],
+  E148: [147, 0x513B9CD3, [0x513BD9CC, 0x513BDA3B, 0x513BE280, 0x513BE34F, 0x513BDA02], 0xA264391C, 0x50CAF135],
+};
+// The C3D drawing's tasks (src/fw/facts.mjs c3dTasks): [task, entry, queue word] of C3D, C3D_EXE_BRIDGE, C3D_EXE and
+// C3D_UPDATE, the command lists' task, the GPU's register page, the returns of its cache flushes. E148's read by hand (D:
+// USTART's inits and starts 0x50191844..0x501918bf); the others as the rule reads them, run on E144, E134 and E139 (X)
+const C3D_FOUND = {
+  E118: [[70, 0x50AE7915, 0x600411CA], [74, 0x50AE6789, 0x600411D2], [4098, 0x50AE6548, 0x6004133A], [4100, 0x50AE7CF7, 0x60041320], 0x510B5EF9, 0x9C204000, [0x50AE78C4]],
+  E120: [[70, 0x50E42AB1, 0x60041130], [74, 0x50E411FB, 0x60041138], [4098, 0x50E40FBA, 0x6004129E], [4100, 0x50E431F0, 0x60041284], 0x51083EDA, 0x9C204000, [0x50E42A60]],
+  E122: [[70, 0x50AA9FAA, 0x600411DE], [74, 0x50AA7C8E, 0x600411E6], [4098, 0x50AA7A48, 0x60041350], [4100, 0x50AAA57E, 0x60041336], 0x51083EB0, 0x9C204000, [0x50AA9F59]],
+  E125: [[68, 0x50C8D19F, 0x60041124], [71, 0x50C8B5CD, 0x6004112C], [4098, 0x50C8B27B, 0x6004130E], [4100, 0x50C8D7BE, 0x600412F4], 0x5137FF18, 0x9C204000, [0x50C8D14E]],
+  E129: [[67, 0x50B3CE0F, 0x6042140A], [69, 0x50B3AD7C, 0x60421412], [4098, 0x50B3A99A, 0x60421604], [4100, 0x50B3D6C1, 0x604215EA], 0x51257ED8, 0x9C204000, [0x50B3CDBE]],
+  E130: [[67, 0x50BA125D, 0x60420F54], [70, 0x50B9F0EC, 0x60420F5C], [4098, 0x50B9ED15, 0x60421132], [4100, 0x50BA1C55, 0x60421118], 0x51257ED8, 0x9C204000, [0x50BA120C]],
+  E132: [[67, 0x50B40201, 0x604214BA], [69, 0x50B3E16E, 0x604214C2], [4098, 0x50B3DD8C, 0x604216BE], [4100, 0x50B40AB3, 0x604216A4], 0x51257ED8, 0x9C204000, [0x50B401B0]],
+  E133: [[67, 0x50BBAFBE, 0x6042109E], [70, 0x50BB8DD9, 0x604210A6], [4098, 0x50BB893B, 0x60421298], [4100, 0x50BBBCBA, 0x6042127E], 0x512EBF18, 0x9C204000, [0x50BBAEF9]],
+  E134: [[67, 0x50CA0E17, 0x6004197E], [70, 0x50C9EBF4, 0x60041986], [4098, 0x50C9E742, 0x60041B8A], [4100, 0x50CA15FF, 0x60041B70], 0x5139C675, 0x9C204000, [0x50CA0D52]],
+  E137: [[67, 0x50C069B5, 0x60041054], [70, 0x50C05070, 0x6004105C], [4098, 0x50C04BBE, 0x6004123C], [4100, 0x50C07712, 0x60041222], 0x511A5070, 0x9C204000, [0x50C068F0]],
+  E139: [[67, 0x50C5D8D6, 0x60041700], [70, 0x50C5B5E0, 0x60041708], [4098, 0x50C5B12D, 0x60041902], [4100, 0x50C5E1D2, 0x600418E8], 0x51371070, 0x9C204000, [0x50C5D7FF]],
+  E140: [[67, 0x50C31233, 0x60040DE6], [70, 0x50C2EFE7, 0x60040DEE], [4098, 0x50C2EB34, 0x60040FC8], [4100, 0x50C31CB0, 0x60040FAE], 0x51348070, 0x9C204000, [0x50C3115C]],
+  E142: [[67, 0x50C330C7, 0x60040E14], [70, 0x50C30136, 0x60040E1C], [4098, 0x50C2FC04, 0x60040FF8], [4100, 0x50C33D60, 0x60040FDE], 0x51348070, 0x9C204000, [0x50C32FF0]],
+  E143: [[63, 0x5101D316, 0x600432F4], [66, 0x5101AFAC, 0x600432FC], [4098, 0x5101AA1C, 0x60043586], [4100, 0x5101DC13, 0x6004357A], 0x51787ABD, 0x9BC84000, [0x5101D1ED]],
+  E144: [[68, 0x50CAF617, 0x6004190A], [71, 0x50CADF0A, 0x60041912], [4098, 0x50CADB25, 0x60041B16], [4100, 0x50CAFF1E, 0x60041AFC], 0x513C3870, 0x9C204000, [0x50CAF540]],
+  E145: [[67, 0x50B6C8F0, 0x6004172A], [69, 0x50B6B7F3, 0x60041732], [4098, 0x50B6B45A, 0x60041942], [4100, 0x50B6D10B, 0x60041928], 0x51286E35, 0x9C204000, [0x50B6C819]],
+  E146: [[64, 0x510275D6, 0x60043334], [67, 0x51024FE5, 0x6004333A], [4098, 0x510248BD, 0x600435C0], [4100, 0x51027F86, 0x600435B6], 0x51791ABD, 0x9BC84000, [0x510274A7]],
+  E147: [[64, 0x51030B97, 0x600432A6], [67, 0x5102EF31, 0x600432AC], [4098, 0x5102EA85, 0x60043532], [4100, 0x51031486, 0x60043528], 0x5179BD2D, 0x9BC84000, [0x51030A68]],
+  E148: [[68, 0x50CAF2F4, 0x60041924], [71, 0x50CADDC9, 0x6004192C], [4098, 0x50CAD9E4, 0x60041B30], [4100, 0x50CAFBFB, 0x60041B16], 0x513C3870, 0x9C204000, [0x50CAF21D]],
+};
+const C3D_CREATED = [[55, 0x1000], [55, 0x400], [56, 0x1000], [55, 0x400]];   // priority and stack, on every body
+// USTART's resource loader and its reader (src/fw/facts.mjs resReader). E143's, E146's and E147's loaders are those
+// src/fw/models.mjs gives by hand (res_nand.loader); the others as the rule reads them, run on E148, E144, E134 and E139 (X)
+const RES_READER_FOUND = {
+  E143: [0x501A8CA0, 0x501A986A], E146: [0x501ADA65, 0x501AE62F], E147: [0x501B5A59, 0x501B6623], E144: [0x50157432, 0x50158224],
+  E148: [0x50157D16, 0x50158B08], E139: [0x50158830, 0x50159622], E134: [0x50151018, 0x50151F09], E137: [0x50145A44, 0x5014682B],
+  E142: [0x5013A9B4, 0x5013B79B], E140: [0x5013AA31, 0x5013B818], E125: [0x5015703C, 0x50157E28], E145: [0x50150968, 0x50151659],
+  E133: [0x5013F821, 0x501405B6], E130: [0x50145A71, 0x50146806], E129: [0x5013EF76, 0x5013FC75], E132: [0x5013EFDE, 0x5013FCDD],
+  E118: [0x50280170, 0x50280E19], E122: [0x50297553, 0x5029829B], E120: [0x50276716, 0x502773BF],
+};
 // The Menu_Viewer's info record (src/fw/facts.mjs menuViewerRecord at the port's place of E143's variable setter;
 // src/lab/nav.mjs decode_viewer, docs/model-survey.md finding 164): [the setter's call, id, size, the record's offset
 // in the viewer, r1, r2, labels, values, the tab part: its flags' offset, or [flags, icons, n] of each tab icons
@@ -1848,6 +1906,22 @@ export function factsTests() {
       if (code === 'E143') {
         const cut = img.slice(); cut.fill(0xcb, 0x11BE1B9, 0x11BE1BC);
         ok(same(mr(cut), [[184, 1708, 277, 108]]), `E143 control: the record's size load made nops reads ${JSON.stringify(mr(cut))}`);
+      }
+    }
+    // the C3D drawing: its library, its tasks, the resource loader under its pictures
+    if (code === 'E143' || PORTS[code]) {
+      const row = (f) => { try { return f(); } catch (e) { return e.message; } };
+      const vg = row(() => { const l = vgLibrary(img); return l && [Object.keys(l.entries).length, l.entries.vgDrawPath, ['open', 'display', 'create', 'destroy', 'close'].map((k) => l.window[k]), l.buffers, l.present.fn]; });
+      ok(same(vg, VG_FOUND[code]), `${code}: vgLibrary ${hx(vg)}, found ${hx(VG_FOUND[code] ?? 'none')}`);
+      const tasks = (b) => row(() => { const t = c3dTasks(b, at(K_CFLUSH_E143)); return t && [...Object.values(t.tasks).map((x) => [x.id, x.entry, x.queue]), t.helper, t.gpu, t.flushes]; }), c3d = tasks(img);
+      ok(same(c3d, C3D_FOUND[code]) && same(row(() => Object.values(c3dTasks(img).tasks).map((x) => [x.pri, x.stack])), C3D_CREATED), `${code}: c3dTasks ${hx(c3d)}, found ${hx(C3D_FOUND[code])}`);
+      const rd = row(() => { const r = resReader(img, resLoad); return [r.loader, r.read]; });
+      ok(same(rd, RES_READER_FOUND[code]) && (!m.res_nand || rd[0] === m.res_nand.loader), `${code}: resReader ${hx(rd)}, found ${hx(RES_READER_FOUND[code])}`);
+      // the control on E148: a changed start of C3D_UPDATE is refused, not read as three tasks
+      if (code === 'E148') {
+        const o = c3dTasks(img).tasks.C3D_UPDATE.word, cut = img.slice(), le4 = [o, o >>> 8, o >>> 16, o >>> 24].map((x) => x & 0xff);
+        for (let p = cut.indexOf(le4[0]); p >= 0; p = cut.indexOf(le4[0], p + 1)) if (le4.every((x, k) => cut[p + k] === x) && cut[p - 2] === 0xfc) cut[p - 2] = 0xcb;
+        ok(/are not four in a row/.test(tasks(cut)), `E148 control: C3D_UPDATE's start changed: ${JSON.stringify(tasks(cut))}`);
       }
     }
     // the Menu_Viewer's info record; the controls on E122: the record's setter call's size load (`mov 3742,d1`,
