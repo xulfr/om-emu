@@ -3201,6 +3201,7 @@ if (take("test-pure's firmware-free halves")) {
   const { cores1Units } = await import('../test/test_cpu1.mjs');
   const { cicUnits } = await import('../test/test_raw.mjs');
   const { dspengUnits } = await import('../test/test_dspeng.mjs');
+  const { camrecordUnits } = await import('../test/test_camrecord.mjs');
   for (const [label, r] of [
     ['session call token units (host/session.mjs)', callTokenUnits()],
     ['S-CAMFE control plane units', camFeUnits()],
@@ -3218,6 +3219,7 @@ if (take("test-pure's firmware-free halves")) {
     ['interrupt routes against E143\'s bytes (src/fw/irqroute.mjs)', irqRouteFirmware()],
     ['the RAW codec\'s register file (S-CIC)', cicUnits()],
     ['the image engine\'s register file (S-DSPENG)', dspengUnits()],
+    ['camera records (refs/camrecord.mjs, bin/camrecord.mjs)', camrecordUnits()],
   ]) {
     console.log(`${label}: ${r.checks - r.bad.length}/${r.checks}`);
     parts(r);
