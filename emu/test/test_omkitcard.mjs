@@ -12,7 +12,7 @@
 //                      no such read: the control is that it runs without nand 'bin'
 //   node emu/test/test_omkitcard.mjs [--plain]        (about a minute; needs the body's .BIN)
 // What it does not show: the picture's content is the lab's (S-RECIMAGE), so no effect is on it; Studio's drawing runs
-// on CPU 0 (H-C3DTASKS); the five pokes below are what the lab's start leaves out.
+// on CPU 0 (H-C3DTASKS); the four pokes below are what the lab's start leaves out.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,7 +20,7 @@ import path from 'node:path';
 export const OMKIT_CODE = '0x6345a000-0x6375a000';      // the RAM OMKit's core and modules are loaded into on E148
 // what the body's start does and the lab does not run (emu/README.md, "A mod that loads its code from the card")
 export const OMKIT_START = ['wait:1500', 'write:0x61e43b88=00f00000', 'write:0xa26e2694=ff030000', 'write:0xa26e2698=ff030000',
-  'write:0x6084417a=ca77', 'call:0x605af510:space=runtime', 'wait:3000', 'write:0x608442e6=dff01c'];
+  'write:0x6084417a=ca77', 'call:0x605af510:space=runtime', 'wait:3000'];
 
 export async function omkitCardSession({ card, patch, plain = false }) {
   const bad = [];
