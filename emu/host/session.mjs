@@ -682,7 +682,7 @@ export async function openSession(o = {}) {
   // the strict mode (src/lab/strict.mjs): o.strict 'on' / 'cache' / 'off', else OM_STRICT; one log for the whole run
   let strictLog;
   try { strictLog = o.strict instanceof StrictLog ? o.strict : strictOn(o.strict, process.env) ? new StrictLog({ model: MODEL, cache: strictCache(o.strict, process.env) }) : null; } catch (e) { throw new TokenError(`--${e.message}`); }
-  if (strictLog) say(`strict: on (misaligned accesses, stores into the code image, reads of boot-copied or unloaded image words${strictLog.cacheOpts ? '; the data-cache model: stale cached reads, lost write-backs, stale uncached reads' : ''}; src/lab/strict.mjs)`);
+  if (strictLog) say(`strict: on (misaligned accesses, stores into the code image, reads of boot-copied or unloaded image words, long interrupt holds, code stored over a cache line's end, unaligned range invalidates, kind-table swaps${strictLog.cacheOpts ? '; the data-cache model: stale cached reads, lost write-backs, stale uncached reads' : ''}; src/lab/strict.mjs)`);
   // the Player's options and env, as play's lab worker makes them (host/labworker.mjs), idle off
   const a = { ...PLAYER_PARSER, no_browser: true, idle: 'off', debug_api: true, out: out ?? '<out>', no_wait_on_error: true, hdmi: hdmiArg, audio: 'auto', rotate: rotateArg,
     ...(c3dArg !== 'stand-in' ? { c3d: c3dArg } : {}),
