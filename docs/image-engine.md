@@ -56,3 +56,52 @@ one and why.
 `emu/test/test_fenykl.mjs --jobs` checks jobs 8, 6 and 1, and holds the gaps of jobs 10 and 4 as they are, so a
 model update shows up there. Jobs 3, 5 and 7 expect state from the job before them in the focus-stack order 4, 5,
 3, 6, 7, so they can only run as a chain once job 4 does.
+
+## OMKit's effects in RAW, off the camera
+
+[OMKit](https://github.com/necrostaz/omkit) (Apache-2.0) makes Bloom (glow) and Halation in a copy of a still's RAW,
+before the camera develops it, with its own programs on this engine. Caduceus's patched core adds Star Light and
+clarity. `emu/host/rawfx.mjs` runs those same program files on the emulator, on a whole 20 MP RAW:
+
+    node emu/bin/rawfx.mjs --omkit DIR --bloom 3 --out OUT        # OUT/before.png, OUT/after.png
+
+It needs an OMKit checkout and a C compiler, and no camera firmware. `tools/rawfx/plan.c` is compiled against the
+checkout's own headers and writes the requests a still makes, so the settings and numbers are that tree's. The still is
+a drawn night scene, a JPEG (`--jpeg`) or a RAW (`--raw`). One effect takes one to three minutes on four cores.
+
+What stands in for the camera:
+
+- **The order of the stages** follows the phase in `fxraw.c` (D). The phase itself, its waits and its timing do not run.
+- **M0's right edge**, the CPU's one step between two requests, is done here as `m0_edge` does it (D).
+- **H-RAWFX-BANDS**: a request over many rows or planes is cut into smaller requests over the worker threads. `--jobs 0`
+  gives the engine the uncut requests; the result is the same.
+- **H-RAWFX-DEV**: the pictures are a plain development (black, white balance, 2x2 cells, the sRGB curve) by
+  `emu/host/rawpic.mjs`. Compare two of them with each other, not with a camera's JPEG.
+- The lens effects (OMKit's phases `LENSK` and `LENSL`) are not planned.
+
+A byte the model cannot work out stays marked as unknown, and `rawfx.mjs` refuses a result that holds one.
+
+### The programs against their formulas
+
+`emu/test/test_rawfx.mjs --programs` (`$OM_OMKIT`) runs the programs on small random planes against
+`emu/refs/rawfx.mjs`, which is written from the headers' formulas. All of this is X on the emulator, not on a camera.
+
+| Program | What it does | Against the formula |
+|---|---|---|
+| FXK | sums each colour's 4 pixels of a 4x4 cell | exact |
+| FXG | gaussian, down then across | exact, each tap's product rounded half to even |
+| FXO | adds taps at (y + dy, x ± d) | exact; see below for a largest d of 0 |
+| FXU | adds a 4x bilinear enlargement times a gain | within 2 |
+| FXM | copy = RAW + the enlargement of (M - M0) / 4 | exact; see below for M below M0 |
+
+FXC, FXD and FXP run in the whole chain, and the test does not hold them against a formula.
+
+Two results matter to code that uses these programs:
+
+- **FXO with a largest d of 0 puts its taps on columns x - 1 and x + 1, not on x.** Its loop over d (words 223 to 263)
+  tests its count at the end, so it runs once for both sides whatever the count. fenykl's own Python gives the same.
+  `omk_fxsx.h` asks for this in Star Light's vertical rays, which come out as two lines 32 pixels apart. A zero tap at
+  d = 1 before the column's taps gives the one line.
+- **FXM never makes a pixel darker.** It takes M - M0 with an unsigned subtraction that stops at 0 (S0 head `0x3e`,
+  `sub_us`, measured by fenykl), so a cell where M is below M0 adds nothing. Clarity in `omk_fxsx.h` relies on such
+  cells to darken: at +5 the night scene has brighter pixels and none darker.

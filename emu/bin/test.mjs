@@ -631,6 +631,16 @@ if (take("the image engine's emulator and E137's jobs")) {
   console.log(lines.find((l) => /^E137's image engine jobs/.test(l)) ?? "E137's image engine jobs: FAILED");
   if (r.status !== 0) { lines.filter((l) => l.startsWith('   ') || /Error/.test(l)).slice(0, 12).forEach((l) => console.log('  ', `fenykl: ${l.trim()}`)); bad += 1; }
 }
+// OMKit's effects in RAW on the image engine's emulator (host/rawfx.mjs), no firmware: the parts, and with an OMKit
+// checkout in $OM_OMKIT its programs against their formulas
+if (take("OMKit's effects in RAW")) {
+  const { rawfxUnits, programUnits } = await import('../test/test_rawfx.mjs');
+  const u = rawfxUnits(), p = process.env.OM_OMKIT ? programUnits(process.env.OM_OMKIT) : null;
+  console.log(`OMKit's effects in RAW: units ${u.checks - u.bad.length}/${u.checks}; its programs ${p ? `${p.checks - p.bad.length}/${p.checks}` : 'NOT RUN'}`);
+  [...u.bad, ...(p?.bad ?? [])].forEach((x) => console.log('  ', x));
+  bad += u.bad.length + (p?.bad.length ?? 0);
+  if (!p) notRun("OMKit's programs against their formulas", 'no OMKit checkout: set OM_OMKIT (BLOBS.md)');
+}
 // the pipeline block's and the JPEG codec's model (S-IMGPIPE) on a bare machine and the lab's baseline JPEG decoder
 // against the independent one; the firmware's driver on the model runs in playDecodeSession above
 if (take("the baseline JPEG decoder")) {
