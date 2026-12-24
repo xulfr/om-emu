@@ -13,8 +13,8 @@
 // firmware's insertion formats and mounts (host/card.mjs formatCard): the layout is the firmware's (FAT32 on an SDHC
 // card; on an SDXC card whatever the body's format chooses: exFAT on E143). An existing CARD is refused without
 // --force. ls and get read the volume with the independent readers (refs/volume.mjs: refs/fat.mjs, refs/exfat.mjs, as
-// the tests and the player's Card panel do); put, mkdir and rm write it with src/lab/cardfs.mjs (FAT32: 8.3 names
-// only; parent directories made as needed; entries dated 1980-01-01 00:00:00 unless --stamp gives a time: now, or a
+// the tests and the player's Card panel do); put, mkdir and rm write it with src/lab/cardfs.mjs (FAT32: a name
+// past 8.3 gets a long name and a short alias; parent directories made as needed; entries dated 1980-01-01 00:00:00 unless --stamp gives a time: now, or a
 // local time) and save CARD again (a temporary file, then a rename). put --photo: LOCAL is a JPEG for the camera's
 // playback, which shows no picture for a file without an Exif header: one without gets a header (its size, a thumbnail,
 // and --stamp's time as its date), and one the camera would not show in full is refused (host/photo.mjs); DOS/PATH is
