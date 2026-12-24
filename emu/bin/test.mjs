@@ -646,7 +646,7 @@ if (take("OMKit's effects in RAW")) {
   else if (e.skipped.length) notRun(`the effects ${e.skipped.join(', ')}`, 'this OMKit tree does not have them (omk_fxsx.h, Caduceus)');
 }
 // the comparison of such an effect with a photo (host/photocompare.mjs), no firmware: on a camera the test makes
-if (take('an effect against a photo')) {
+if (take("an effect against a photo")) {
   const { photocompareUnits } = await import('../test/test_photocompare.mjs');
   const r = photocompareUnits();
   console.log(`an effect against a photo: ${r.checks - r.bad.length}/${r.checks}`);
