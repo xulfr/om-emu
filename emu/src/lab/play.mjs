@@ -3497,13 +3497,14 @@ export class PlaySession extends N.NavSession {
     const [g, b, bit] = c.uiin;
     return ((this.images[g][b] >> bit) & 1) !== ((idle_images()[g][b] >> bit) & 1);
   }
-  // unplug: the unplug with the lever off from a session kept on (unplug_power_watch); the follow armed once stays
-  // armed for the session (a later lever's off with the cable out takes it, its marks taken again)
+  // at the start: a power-off to the supply cut is followed whoever asks for it (E144, E148: power.mjs SupplyCut)
   supply_watch() {
     if (POWER_CUT === null) return;
     this.supply_cut = new SupplyCut(this, POWER_CUT);
     this.supply_cut.watch();
   }
+  // unplug: the unplug with the lever off from a session kept on (unplug_power_watch); the follow armed once stays
+  // armed for the session (a later lever's off with the cable out takes it, its marks taken again)
   power_arm(unplug = false) {
     if (POWER_CUT && !unplug) { this.supply_cut.arm(); return null; }
     if (!this.power_runs() || (!unplug && this.usb_cable_in())) return null;
@@ -3546,6 +3547,7 @@ export class PlaySession extends N.NavSession {
     return { called: ps.called, saved: lab.store_log.nvram.saves.slice(ps.n0).some((x) => x.store === 'M'), lab_ns: lab.lab_time() - t0,
       ...(ps.called === null ? { not_saved: `the application did not save its settings within ${POWER_SAVE_MS / 1000} s of the power lever's off (${(this.camapp?.recording ?? null) !== null ? 'a movie was being recorded; ' : ''}S-NVRAM): what was changed since its last save is not kept` } : {}) };
   }
+  // the firmware powered the camera off by itself (SupplyCut watch)
   own_power_off() { return !!this.supply_cut?.own; }
   power_down() {
     if (this.own_power_off()) return this.supply_cut.own_record();

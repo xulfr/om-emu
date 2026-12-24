@@ -35,8 +35,9 @@
 //   (the step's record only lists it), onReset 'fail' (the default: a step in which the firmware asks for the camera's
 //   reset fails, src/lab/verdicts.mjs) | 'restart' (the camera starts again within that step, with the card, the
 //   nvram FILE and the controls' positions as they were, the USB cable out: A-RESET-1; the rest of the step is
-//   dropped, its record has reset; a reset asked for before the start is done still fails, so a build that resets at
-//   every start does not go on for ever), nand 'extract' (the default: unpacked/<code>'s NAND extract, whose records stop
+//   dropped, its record has reset; so too after a power-off with a start alarm, which else leaves the session off; a
+//   reset asked for before the start is done still fails, so a build that resets at every start does not go on for
+//   ever), nand 'extract' (the default: unpacked/<code>'s NAND extract, whose records stop
 //   at 64 KiB but for Grainy Film's grain, src/fw/nand.mjs KEPT_RESOURCES) | 'bin' (the whole NAND read from the model's
 //   .BIN, checks/lib/env.mjs loadNandBin: a record the extract does not keep),
 //   out DIR (session-N.json logs; relative paths of the tokens resolve
