@@ -352,6 +352,71 @@ export function inPlaceData(img) {
   return headCopies(img).copies.filter((c) => c.dst >= end1 && c.dst + c.len <= start2).map((c) => ({ at: c.at, start: c.dst, end: c.dst + c.len }));
 }
 
+// The kernel's cache maintenance of a range (src/lab/menu.mjs K-CRANGE, src/lab/strict.mjs cache-range): services
+// in a row, clean and invalidate, clean, and on 11 bodies invalidate, each `mov 128,d2; clr d3; mov d3,mdr; mov d0,d3; divu d2,d3; mov
+// mdr,d3; cmp 0,d3; bne; ..the same on d1..; beq; mov -1,d0; bra; call BODY` (E148's first at 0x50823324, D): it refuses
+// an address or a size that is not a multiple of 128 and calls its routine with both. Three on E143, E146, E147, E144,
+// E148, E139, E134, E137, E142, E140 and E145; the first two alone on E125, E133, E130, E129 and E132, none on E118, E120
+// and E122 (X, a byte scan). img is the run-time image. Returns {services, cleanInvalidate, clean, invalidate (null
+// where the build has none)} (run-time addresses, the last three the routines), or null without one; throws for another
+// count.
+const RANGE_SERVICE = [0x2e, 0x80, 0x00, 0x0c, 0xf2, 0xfe, 0x83, 0xf2, 0x7b, 0xf2, 0xe3, 0xaf, 0x00, 0xc9, 0x0e, 0x0c, 0xf2, 0xfe, 0x87, 0xf2, 0x7b, 0xf2, 0xe3, 0xaf, 0x00, 0xc8, 0x06, 0x80, 0xff, 0xca, 0x07];
+export function cacheRange(img) {
+  const hits = [];
+  for (let o = img.indexOf(RANGE_SERVICE[0]); o >= 0; o = img.indexOf(RANGE_SERVICE[0], o + 1)) if (bytesAt(img, o, RANGE_SERVICE)) hits.push(o);
+  if (!hits.length) return null;
+  if (hits.length !== 2 && hits.length !== 3) throw new Error(`cacheRange: ${hits.length} range services, want 2 or 3`);
+  const { base } = imageBase(img);
+  const [cleanInvalidate, clean, invalidate = null] = hits.map((o) => {
+    const c = callAt(img, o + RANGE_SERVICE.length);
+    if (c === null) throw new Error(`cacheRange: no call after the test at ${h8(base + o)}`);
+    return base + c.to;
+  });
+  return { services: hits.map((o) => base + o), cleanInvalidate, clean, invalidate };
+}
+
+// The one long hold of the kernel's lock in stock firmware (src/fw/strict-allow.mjs irq-held): a function run four times at
+// the start clears an 8 KiB table and fills it again with the lock held, `clr d0; mov 0x2000,d1; call; call; mov
+// (16,sp),d0; call; mov (20,sp),d0; call UNLOCK` (E143 0x50040858, D). Once on each of the 19 bodies
+// (X, a byte scan). img is the block. Returns the unlock's return address (disassembly notation), or null where
+// the build has none; throws for two.
+const HOLD_CLEAR = [0x00, 0x2d, 0x00, 0x20], HOLD_STEPS = [[], [], [0x58, 0x10], [0x58, 0x14]];
+export function startHold(img) {
+  const hits = [];
+  for (let o = img.indexOf(HOLD_CLEAR[1]); o >= 0; o = img.indexOf(HOLD_CLEAR[1], o + 1)) {
+    if (!bytesAt(img, o - 1, HOLD_CLEAR)) continue;
+    let p = o - 1 + HOLD_CLEAR.length;
+    if (HOLD_STEPS.every((args) => { const c = bytesAt(img, p, args) ? callAt(img, p + args.length) : null; p += args.length + (c?.len ?? 0); return c !== null; })) hits.push(p);
+  }
+  if (hits.length > 1) throw new Error(`startHold: ${hits.length} table clears under the lock, want 1`);
+  return hits.length ? 0x50000000 + hits[0] : null;
+}
+
+// The display module's kind tables (src/lab/strict.mjs kind-swap): KIND_ROWS.length rows of KIND_MODES words, one word per
+// window mode, functions of the image: a mode's plane, its start, its frame, its frame data and its end. Modes 1, 2 and 3
+// share one kind, so a row's words 1 to 3 are equal; the others follow in the order the modes' functions lie in the
+// block. Found by that shape once on E148, E144, E139 and E143 (X, a scan of the blocks) and named from E148's code (D);
+// on none of the 15 others (X). img is the
+// run-time image, base its address. Returns {at, end, modes} (run-time), or null; throws for two.
+export const KIND_ROWS = ['plane', 'start function', 'frame function', 'frame data', 'end function'], KIND_MODES = 11;
+const KIND_SPAN = 0x200;               // a row's functions lie within this many bytes
+export function kindTables(img, base) {
+  const end = base + img.length, total = 4 * KIND_ROWS.length * KIND_MODES, hits = [];
+  const w = new Uint32Array(img.buffer.slice(img.byteOffset, img.byteOffset + (img.length & ~3)));
+  const row = (i) => {
+    const a = w[i];
+    if (w[i + 1] !== w[i + 2] || w[i + 2] !== w[i + 3] || a < base || a >= w[i + 1] || w[i + 1] >= w[i + 4]) return false;
+    for (let k = 4; k < KIND_MODES - 1; k++) if (w[i + k] >= w[i + k + 1]) return false;
+    const last = w[i + KIND_MODES - 1];
+    return last < end && last - a < KIND_SPAN;
+  };
+  for (let i = 0; i + total / 4 <= w.length; i++) {
+    if (row(i) && KIND_ROWS.every((_, r) => row(i + r * KIND_MODES))) hits.push(base + 4 * i);
+  }
+  if (hits.length > 1) throw new Error(`kindTables: ${hits.length} sets of tables, want 1`);
+  return hits.length ? { at: hits[0], end: hits[0] + total, modes: KIND_MODES } : null;
+}
+
 // The address of the board's core byte (src/fw/board.mjs core_byte, which the lab's core-id getter returns): the
 // operand of the one getter `movbu (abs32),d0; retf` (fc a8 abs32 de 00 00) whose abs32 lies in the SRAM sram..sram +
 // size (E144 0x5000276d: movbu (0x8ff00198),d0, D; one per body on the E144 and E118 families, X). Throws unless
@@ -1897,6 +1962,37 @@ function powerTask(img, kcb) {
   return taskRunningTo(img, kcb, [...modules].flatMap((m) => callsTo(img, m)), PWR_TASK_SPAN, 'powerTask', `a call of the power init calling ${h8(0x50000000 + init)}`);
 }
 
+// The body IO expander's driver of the E144 family's later bodies (fact 'port_expander', src/lab/portexp.mjs
+// H-PORTEXPTASK; docs/hle-gaps/4.7.md 4.7.58), read from the set-up of its PER_SIO channel, D: `mov 12,d0; movbu d0,(C);
+// clr d0; movbu d0,(C+1); mov cb,d0; mov d0,(C+16); mov cb2,d0; mov d0,(C+20); mov 1,d0; movbu d0,(C+4)` (E148
+// 0x5004e62e, E144 0x5004dd7a). Either the task's own entry runs to it (E144: entry 0x5004cb07, through its init
+// 0x5004d49e): {task}; or a driver init the boot calls does, and starts the task whose id the word it loads after it
+// holds, `movhu (W),d0; exth d0; call` (E148: 0x5004d821, W 0x6004144e): {init, id_word}. Returns null where the image
+// has no such set-up or starts it another way (E146 0x50059b00); throws where more than one start runs to it.
+const PORT_EXPANDER_SETUP = [0x80, 0x0c, 0xfc, 0x82, null, null, null, null, 0x00, 0xfc, 0x82, null, null, null, null, 0xfc, 0xcc, null, null, null, null, 0xfc, 0x81, null, null, null, null, 0xfc, 0xcc, null, null, null, null, 0xfc, 0x81, null, null, null, null, 0x80, 0x01, 0xfc, 0x82];
+const EXPANDER_SPAN = 0x40, EXPANDER_START_SPAN = 0x80;
+function portExpander(img, kcb) {
+  const rule = 'portExpander', at = oneAt(img, PORT_EXPANDER_SETUP, rule, 'set-ups of the expander\'s channel');
+  if (at === null) return null;
+  const direct = callsTo(img, at), inits = [...new Set(direct.map((c) => (callsTo(img, c).length ? c : entryOf(img, c, EXPANDER_SPAN))).filter((e) => e !== undefined))];
+  const sites = [...direct, ...inits.flatMap((e) => callsTo(img, e))];
+  const tasks = taskRows(img, kcb, rule).filter(({ entry }) => {
+    const e = entry - 0x50000000;
+    return sites.some((c) => c > e && c - e <= EXPANDER_SPAN && runsTo(img, e, c));
+  });
+  if (tasks.length === 1) return { task: tasks[0].entry };
+  const starts = inits.flatMap((init) => {
+    const from = direct.find((c) => c >= init && c - init <= EXPANDER_SPAN && runsTo(img, init, c));
+    for (let p = from; p < from + EXPANDER_START_SPAN && !isRet(img, p); p += callAt(img, p)?.len ?? insnLength(img[p], img[p + 1])) {
+      if (img[p] === 0xfc && img[p + 1] === 0xac && img[p + 6] === 0x18 && callAt(img, p + 7)) return [{ init: 0x50000000 + init, id_word: u32(img, p + 2) }];
+    }
+    return [];
+  });
+  if (!tasks.length && !starts.length) return null;
+  if (tasks.length || starts.length !== 1) throw new Error(`${rule}: the set-up ${h8(0x50000000 + at)}: ${tasks.length} tasks and ${starts.length} inits that start one run to it, want one`);
+  return starts[0];
+}
+
 // The built-in strobe's charge task STB_CHARGE (fact 'strobe_charge', src/lab/play.mjs H-STBCHARGE; docs/model-survey.md
 // finding 172), read by the task's name, which each of the 19 images loads twice (X). D, E140's addresses:
 // - id_word: the boot's start of the task, `movhu (W),d0; exth d0; call OlyTaSt; mov "STB_CHARGE",a0` (USTART2's stage
@@ -2081,6 +2177,33 @@ function powerOff(img, save) {
     flash_save: saves[0], start_shutdown: 0x50000000 + start, log: logs[0], end: 0x50000000 + lastCall + len,
     ioexp: ex.length ? { body: ex[0], pbh: ex[1] } : null, poll: polls[0],
   };
+}
+
+// The API's fill of an image buffer (its trace word 0x60025; fact 'sleep', src/lab/standby.mjs S-SLEEPFILL), with
+// which the application blackens its frames before the sleep, read by its entry's shape, D (E143 0x504223a4, E148
+// 0x50307806): `mov d1,(32,sp); mov a0,(28,sp); mov d0,(40,sp); mov 0x60025,d0; mov a1,a3; call`. Returns {fill: its
+// entry}, null where the image has none; throws where it has two.
+const SLEEP_FILL = [0x46, 0x20, 0x43, 0x1c, 0x42, 0x28, 0xfc, 0xcc, 0x25, 0x00, 0x06, 0x00, 0x97, 0xdd];
+export const SLEEP_E143 = { fill: 0x504223a4 };
+function sleepFill(img) {
+  const at = oneAt(img, SLEEP_FILL, 'sleepFill', 'entries of the image buffer\'s fill');
+  return at === null ? null : { fill: 0x50000000 + at };
+}
+
+// The E144 family's power-off's last step (fact 'power_cut', src/lab/power.mjs SupplyCut; docs/hle-gaps/4.7.md 4.7.58), read by
+// its shape, D (E148's file offset 0x168232f, E144's the same): `mov 0x19721030,d0; mov d0,(0x98e00044); mov
+// 0x20041001,d0; mov d0,(a2); mov d3,d0; call unlock; nop; bra back to the nop`: the supply-control word, the commit to
+// the power block's 0x98e000a4 (a2), then an endless loop the camera leaves only with its supply. It runs from the
+// on-chip library's window where the head copies it there (board.library), else in the image (the E118 family: E122
+// 0x5005c388). Returns {end: the loop's run-time address}, null where the image has no such step; throws where it has two.
+const CUT_STEP = [0xfc, 0xcc, 0x30, 0x10, 0x72, 0x19, 0xfc, 0x81, 0x44, 0x00, 0xe0, 0x98, 0xfc, 0xcc, 0x01, 0x10, 0x04, 0x20, 0x62, 0x8c, 0xdd, null, null, null, null, null, null, 0xcb, 0xca, 0xff];
+const CUT_LOOP = 27;
+function powerCut(img, library) {
+  const at = oneAt(img, CUT_STEP, 'powerCut', 'last steps of the power-off');
+  if (at === null) return null;
+  const [file, len, to] = library?.image ?? [0, 0, 0], loop = at + CUT_LOOP;
+  const inLibrary = loop >= file && loop < file + len;
+  return { end: (inLibrary ? library.base + to + loop - file : imageBase(img).base + loop) >>> 0 };
 }
 
 // The power manager's two later inits at the bring-up (fact 'power.later', src/lab/power.mjs H-PWRLATER;
@@ -8755,6 +8878,8 @@ export function readPlacedFacts({ img, at }) {
   if (kcb !== null) {
     const off = flashSave !== null ? powerOff(img, flashSave) : undefined;
     facts.power = { task: powerTask(img, kcb), ...(flashSave !== null && { off }), ...(off && { later: powerLater(img, off.pwr.init) }) };
+    const expander = portExpander(img, kcb);
+    if (expander !== null) facts.port_expander = expander;
   }
   const tpStart = kcb !== null && tpTask !== null && taSt !== null ? touchStart(img, kcb, tpTask, taSt) : undefined;
   if (tpStart !== undefined) facts.touch_start = tpStart;
@@ -8859,6 +8984,9 @@ export function readFacts({ img, family, resLoad }) {
   facts.kernel = { cpus, ...(handlers !== undefined && { handlers }), ...(ipi !== undefined && { ipi }) };
   facts.errlog = { entry: errlogEntry(img) };
   facts.scpu = { backup: scpuBackup(img), watchdog: scpuWatchdog(img) };
+  const cut = powerCut(img, facts.board.library ?? null), fill = sleepFill(img);
+  if (cut !== null) facts.power_cut = cut;
+  if (fill !== null) facts.sleep = fill;
   const frame = frameWait(img), sleep = timerSleep(img), sync = displaySync(img);
   const taskInit = displayTaskInit(img), faceColour = faceColourSet(img), through = throughApi(img);
   facts.display = {
