@@ -45,7 +45,7 @@ const kept = cardFile ? openKeptCard(cardFile, { ...cardSize, note: (text) => po
 // changed to the lab's patch rules (env.patchRanges, src/lab/patchaudit.mjs)
 const fw = patches ? patchedFirmware(patches) : null;
 const env = {
-  rom: fw?.rom ?? loadImage(), resBlock: fw?.resBlock ?? loadBlock(), nand: a.c3d === 'native' ? await loadNandBin(true) : loadNand(), createHash, ...(trace?.fields ?? {}),
+  rom: fw?.rom ?? loadImage(), resBlock: fw?.resBlock ?? loadBlock(), nand: a.c3d === 'native' ? await loadNandBin() : loadNand(), createHash, ...(trace?.fields ?? {}),
   ...(fw ? { patch: fw.summary, patchRanges: fw.changed, stockRom: loadImage() } : {}),
   loaded,                            // --loaded: S-STALERAM (src/lab/sim.mjs loadedRanges)
   cpuFaults: cpuFaults ?? 'lenient',  // --cpu-faults (src/core/cpufaults.mjs)

@@ -94,6 +94,8 @@ import { pack } from '../util/bytes.mjs';
 import { RTOS } from './rtos.mjs';
 import { K_CFLUSH } from './menu.mjs';
 import { STUB } from './display.mjs';
+import { loadAddress } from './resources.mjs';
+import { withBody, NandError } from '../fw/nand.mjs';
 import { SdCard, SECTOR, NO_RESPONSE } from './sdcard.mjs';
 import { A, MODEL, MODEL_INFO, fact } from '../fw/model.mjs';
 import { RecFile, REC_NATIVE } from './rec.mjs';
@@ -229,6 +231,7 @@ export class Storage {
     this.next_file = null;         // S-RECFILE: the next picture's file number
     this.files = [];               // S-RECFILE: the pictures' files written, {path, size}
     this.drive_status = null;
+    this.update_reads = 0;         // S-UPDNAND's
     this.slave = null;             // S-SASICFILE (f.slave: E134), from the bring-up
     this.tag = 0;                  // the lab's dosfat requests read by the reply: the last one's tag and its status
     this.reply = null;
@@ -694,11 +697,24 @@ export class Storage {
     h.finish_after(r, disasm(sim.u32(c + 8)), { a0: c, d0: x.status });
   }
   // S-FSNAND: the NAND access for the file system's area: read (op f.nand.read) or write (f.nand.write) of d0 bytes
-  // between a0 (memory) and a1 (flash); any other access stops the session
+  // between a0 (memory) and a1 (flash). S-UPDNAND: on a body without MODELS res_nand (its S-RESNAND serves them
+  // there), a read of the update's blocks at their load addresses, where the host gives them (env.nand, session.mjs
+  // --nand bin). Any other access stops the session
   _nand(h, r, prev = null) {
     const sim = this.lab.sim, { area: [base, size], read, write } = this.f.nand;
     const mem = r.a0 >>> 0, flash = r.a1 >>> 0, n = r.d0 >>> 0, op = r.d1 >>> 0, off = flash - base;
     if (off < 0 || off + n > size || (op !== read && op !== write)) {
+      let b = null;
+      try { if ((op & 0xff00) === 0x100 && op < 0x10000 && read < 0x10000 && n > 0) b = this.update_nand()?.read(flash, n); } catch (e) {
+        if (e instanceof NandError) throw new StorageError(`S-UPDNAND: a read of ${n} bytes at ${h8(flash)} from ${where(r.mdr)}: ${e.message}`);
+        throw e;
+      }
+      if (b) {
+        sim.write(mem, b);
+        this.update_reads += 1;
+        this.log.push(['nand', `read ${n} bytes of the update at ${h8(flash)} from ${where(r.mdr)}`]);
+        return h.finish(r, { d0: 0 });
+      }
       if (prev) return prev(h, r);
       throw new StorageError(`S-FSNAND: NAND access 0x${op.toString(16)} of ${n} bytes at flash ${h8(flash)} from ${where(r.mdr)}: only the file system's area (${h8(base)}, ${size} bytes) is modelled`);
     }
@@ -706,6 +722,14 @@ export class Storage {
     else { this.nand.set(sim.read(mem, n), off); this.nand_writes += 1; }
     this.log.push(['nand', `${op === read ? 'read' : 'write'} ${n} bytes at +0x${off.toString(16)} from ${where(r.mdr)}`]);
     h.finish(r, { d0: 0 });
+  }
+  // S-UPDNAND's view: env.nand with the resource block's body the lab's own (a patch may have changed it), or null
+  update_nand() {
+    if (this._update_nand === undefined) {
+      const { nand, resBlock } = this.lab.env;
+      this._update_nand = MODEL_INFO.res_nand || !nand ? null : resBlock ? withBody(nand, loadAddress(resBlock), resBlock) : nand;
+    }
+    return this._update_nand;
   }
   // The card is at rest: FILECLBK waits with nothing in hand, no format or card change runs (media.mjs) and the
   // recorder's tasks, once started, wait for a picture (rec.mjs). False in a lab that can no longer be read
