@@ -59,6 +59,7 @@ export const ACTIONS = [
   { opt: '--touch', type: 'str', choices: ['gui', 'driver', 'off'], default: 'gui' },
   { opt: '--us-clock', type: 'str', choices: ['lab', 'reads'], default: 'lab' },
   { opt: '--hdmi', type: 'str', choices: ['off', 'on'], default: 'off' },
+  { opt: '--usb', type: 'str', choices: ['off', 'storage'], default: 'off' },
   { opt: '--audio', type: 'str', choices: ['auto', 'off', 'on'], default: 'auto' },
   { opt: '--c3d', type: 'str', choices: ['stand-in', 'native'], default: 'stand-in' },   // the C3D drawing natively (src/lab/c3dtasks.mjs)
   { opt: '--rotate', type: 'str', choices: ['auto', 'off', 'on'], default: 'auto' },
