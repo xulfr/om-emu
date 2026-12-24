@@ -6,9 +6,11 @@
 //   node emu/bin/session.mjs [--model CODE] [--patch FILE... | --main FILE] [--card FILE] [--no-card]
 //                            [--card-put DOS/PATH=LOCAL]... [--card-get DOS/PATH=LOCAL]... [--nvram off|FILE]
 //                            [--loaded auto|on|off] [--sec-ready] [--cpu-faults strict|lenient|report] [--strict on|cache|off] [--creative-dial K] [--held KEY]... [--a15 auto|off|on] [--device tft|evf]
-//                            [--hdmi off|on] [--usb off|storage] [--rotate auto|off|on] [--cpu2 auto|stand-in|native] [--irq any|tb] [--time lab|machine [--insn-ns NS]]
+//                            [--hdmi off|on] [--usb off|storage] [--c3d stand-in|native] [--rotate auto|off|on] [--cpu2 auto|stand-in|native] [--irq any|tb] [--time lab|machine [--insn-ns NS]]
 //                            [--camapp auto|1|2|3] [--play-native auto|on|off] [--lang CODE]
 //                            [--osd-errors fail|report] [--settle MS] [--out DIR] [--script FILE]... [TOKEN...]
+// --c3d native runs the camera's own C3D drawing (Color Creator's wheel; play's --c3d, H-C3DTASKS), stand-in by default;
+// it reads the body's .BIN and is refused on E143, E146 and E147.
 // --rotate runs PER_ROTATE natively (play's --rotate, H-ROTINIT; auto by default: on where the body has it, E143,
 // E146 and E147; off keeps the orientation at 0), and tilt:roll=R[,pitch=P] is the
 // play input tilt (degrees), which waits its own lab time.
@@ -41,8 +43,9 @@
 // an address outside the image's two ranges), call:@FILE (the call op's whole request as JSON, sp in its scratch among it;
 // one with mem is a poke), setting:ID or setting:NAME (a setting's value by the getter, with its id and the firmware's
 // own name for it and for the value (value_name): setting:44, setting:MODE_MOVIE; a name is this body's, read from its .BIN, and one it lacks is a
-// usage error), card-ls, card-get:DOS/PATH=LOCAL, exif:DOS/PATH, and the checks expect:gui=NAME (or ~TEXT),
-// expect:mem:ADDR=HEX (or !=HEX), expect:setting:ID=V (or NAME, or !=V), expect:card:DOS/PATH, expect:standin:NAME, expect:exif:DOS/PATH:FIELD=TEXT (or ~TEXT); a card path may end in a
+// usage error), photo and photo:steps (the settings a photo taken now would be made with, without taking it,
+// host/photosettings.mjs), card-ls, card-get:DOS/PATH=LOCAL, exif:DOS/PATH, and the checks expect:gui=NAME (or ~TEXT),
+// expect:mem:ADDR=HEX (or !=HEX), expect:setting:ID=V (or NAME, or !=V), expect:photo:SETTING=V (or !=V), expect:card:DOS/PATH, expect:standin:NAME, expect:exif:DOS/PATH:FIELD=TEXT (or ~TEXT); a card path may end in a
 // pattern with * and ? (the last match by name). Relative LOCAL and FILE paths of the tokens resolve against --out.
 // Traces and stops: trace:PC[,PC...][:stack=N] and trace:mem:ADDR:LEN[:r|w|rw] record each hit in the later steps'
 // records, with N stack words per pc hit (trace:off disarms), a PC@N core N's arrivals alone (0 to 3; a plain PC any
@@ -79,6 +82,7 @@ const SPEC = [
   { opt: '--device', type: 'str', choices: ['tft', 'evf'], default: 'tft' },
   { opt: '--hdmi', type: 'str', choices: ['off', 'on'], default: 'off' },
   { opt: '--usb', type: 'str', choices: ['off', 'storage'], default: 'off' },
+  { opt: '--c3d', type: 'str', choices: ['stand-in', 'native'], default: 'stand-in' },   // src/lab/c3dtasks.mjs
   { opt: '--rotate', type: 'str', choices: ['auto', 'off', 'on'], default: 'auto' },
   { opt: '--cpu2', type: 'str', choices: ['auto', 'stand-in', 'native'], default: 'auto' },
   { opt: '--irq', type: 'str', choices: ['any'], default: 'any' },
@@ -115,7 +119,7 @@ async function main(argv) {
   let s;
   try {
     s = await openSession({ patch: a.patch, main: a.main, card: a.card, noCard: a.no_card, cardPut: a.card_put, cardGet: a.card_get, nvram: a.nvram, loaded: a.loaded, cpuFaults: a.cpu_faults, secReady: a.sec_ready, strict: a.strict ?? undefined,
-      creativeDial: a.creative_dial, held: a.held, a15: a.a15, device: a.device, hdmi: a.hdmi, usb: a.usb, rotate: a.rotate, cpu2: a.cpu2, irq: a.irq, time: a.time, insnNs: a.insn_ns ?? null, camapp: a.camapp, playNative: a.play_native, lang: a.lang, osdErrors: a.osd_errors, settle: a.settle, out: a.out, tokens, say: err, onRecord: line });
+      creativeDial: a.creative_dial, held: a.held, a15: a.a15, device: a.device, hdmi: a.hdmi, usb: a.usb, c3d: a.c3d, rotate: a.rotate, cpu2: a.cpu2, irq: a.irq, time: a.time, insnNs: a.insn_ns ?? null, camapp: a.camapp, playNative: a.play_native, lang: a.lang, osdErrors: a.osd_errors, settle: a.settle, out: a.out, tokens, say: err, onRecord: line });
   } catch (e) {
     if (!(e instanceof SessionRefused)) throw e;
     err(e.message);

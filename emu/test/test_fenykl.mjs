@@ -11,7 +11,8 @@
 // mode 1 blends two images by a per-pixel weight, job 1 halts with its timing; and what the model does not cover yet
 // is held as it is, so a change shows: job 10's output bytes unknown (s0 head 0x49 has no lane rule), job 4 refused
 // (the stream engine's grammar lost on its transfers).
-//   node emu/test/test_fenykl.mjs [--jobs]
+// --jobs148 (E148): jobs 8 and 6 the same way, and with $OM_OMKIT two of OMKit's own programs through the firmware's start.
+//   node emu/test/test_fenykl.mjs [--jobs | --jobs148]
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -133,9 +134,52 @@ export async function fenyklJobs() {
   return t;
 }
 
+// The OM-5 II (E148): its own jobs through its firmware as E137's, and, with an OMKit checkout ($OM_OMKIT), OMKit's
+// programs as its free job 13, whose results must be those of the same requests run without a session (host/rawfx.mjs)
+export async function fenyklJobs148() {
+  const t = tester(), { ok } = t;
+  const { openSession } = await import('../host/session.mjs');
+  const s = await openSession({ model: 'E148', tokens: ['wait:100'] });
+  for (const r of s.run()) if (!r.ok) throw new Error(`E148 session: ${r.token} ${r.error}`);
+  const { MODEL_INFO } = await import('../src/fw/model.mjs');
+  const bin = binOf(MODEL_INFO.bin);
+  if (!bin) throw new Error(`${MODEL_INFO.bin} not in fw/, fw/old/ or $OM_FW_DIR (BLOBS.md)`);
+  const { DspJobs } = await import('../host/dspjob.mjs');
+  const d = await DspJobs.open(s, { bin: new Uint8Array(fs.readFileSync(bin)), trace: true });
+  for (const n of [4096, 65536]) {
+    const src = fill(n, (i) => (i * 7 + 3) & 255), dst = 0xae100000;
+    d.put(0xae000000, src); d.put(dst, new Uint8Array(n));
+    const r = d.run(8, record([[8, 0xae000000], [12, dst], [16, n]]));
+    ok(r.status & 1 && r.jobs.length === 1 && r.jobs[0].stop === 'halt' && Buffer.compare(Buffer.from(d.get(dst, n)), Buffer.from(src)) === 0,
+      `job 8 copies ${n} bytes through its wrapper, setter, status and finisher (${r.jobs[0]?.stop ?? r.jobs[0]?.refused}, wrote ${r.jobs[0]?.wrote})`);
+  }
+  let seed = 1; const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24;
+  const W = 256, H = 64, N = W * H, a = fill(N, rnd), b = fill(N, rnd), c = fill(N, () => rnd() >> 1);
+  d.put(0xae010000, a); d.put(0xae020000, b); d.put(0xae030000, c);
+  const r6 = d.run(6, record([[8, 0xae010000], [12, 0xae020000], [16, 0xae030000], [20, W, true], [22, H, true], [24, 1, true]]));
+  const out = d.get(0xae010000, N); let off = 0;
+  for (let i = 0; i < N; i++) if (Math.abs(out[i] - Math.floor(a[i] + ((b[i] - a[i]) * c[i]) / 128 + 0.5)) > 1) off++;
+  ok(r6.jobs[0]?.stop === 'halt' && r6.jobs[0].wrote === N && off === 0, `job 6 mode 1 blends a toward b by c / 128 per pixel, within 1 (${off} off, ${r6.jobs[0]?.stop ?? r6.jobs[0]?.refused}, wrote ${r6.jobs[0]?.wrote})`);
+  if (process.env.OM_OMKIT) {
+    const { programsOf, request, Memory, RAW } = await import('../host/rawfx.mjs');
+    const im = programsOf(process.env.OM_OMKIT), SRC = 0xa8000000, DST = 0xa8800000, SPAN = 0x1000000;
+    const raw = fill(8 * RAW.pitch, rnd);
+    for (const [name, words] of [['FXC', [SRC, DST, RAW.pitch, 7]], ['FXK', [SRC, DST, 2624, 0x40000, 1]]]) {
+      const pad = [...words, ...new Array(im[name].param.bytes / 4 - words.length).fill(0)], m = new Memory([[SRC, SPAN]]);
+      m.put(SRC, new Uint8Array(SPAN)); m.put(SRC, raw); d.put(SRC, new Uint8Array(SPAN)); d.put(SRC, raw);
+      const want = request(im[name], pad, m), r = d.runProgram(im[name], pad);
+      ok(r.status & 1 && r.jobs[0]?.stop === 'halt' && r.jobs[0].wrote > 0 && r.jobs[0].wrote === want.wrote && r.result.join() === want.result.join() && Buffer.compare(Buffer.from(d.get(SRC, SPAN)), Buffer.from(m.data(SRC, SPAN))) === 0,
+        `OMKit's ${name} as job 13 through the firmware's start: the result, answer and bytes of the request alone (${r.jobs[0]?.stop ?? r.jobs[0]?.refused}, wrote ${r.jobs[0]?.wrote} of ${want.wrote}, ${r.result} of ${want.result})`);
+    }
+  }
+  s.close();
+  return t;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const rs = [['the port on fenykl\'s recorded words', fenyklWordUnits()]];
   if (process.argv.includes('--jobs')) rs.push(['E137\'s image engine jobs through the firmware', await fenyklJobs()]);
+  if (process.argv.includes('--jobs148')) rs.push(['E148\'s image engine jobs through the firmware', await fenyklJobs148()]);
   for (const [n, r] of rs) { console.log(`${n}: ${r.checks - r.bad.length}/${r.checks}`); r.bad.forEach((x) => console.log('  ', x)); }
   process.exit(rs.some(([, r]) => r.bad.length) ? 1 : 0);
 }

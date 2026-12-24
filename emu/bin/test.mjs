@@ -617,19 +617,41 @@ if (take("unit 11 (S-IMGPRO11)")) {
     if (b.status !== 0) { bl.filter((l) => l.startsWith('   ')).forEach((l) => console.log('  ', `${m}: ${l.trim()}`)); bad += 1; }
   }
 }
-// the image engine's emulator (src/dev/fenykl/, atx's fenykl ported) on its recorded words, and E137's own jobs on it
-// through the firmware's wrapper, setter, status and finisher (host/dspjob.mjs; test_fenykl.mjs --jobs, its process,
-// which runs the word units again before the jobs)
-if (take("the image engine's emulator and E137's jobs")) {
+// the image engine's emulator (src/dev/fenykl/, atx's fenykl ported) on its recorded words, and E137's and E148's
+// own jobs on it through the firmware's wrapper, setter, status and finisher (host/dspjob.mjs; test_fenykl.mjs --jobs and
+// --jobs148, processes of their own, which run the word units again before the jobs; OMKit's programs in the latter
+// with $OM_OMKIT)
+if (take("the image engine's emulator, E137's and E148's jobs")) {
   const { fenyklWordUnits } = await import('../test/test_fenykl.mjs');
   const wu = fenyklWordUnits();
   console.log(`the port on fenykl's recorded words: ${wu.checks - wu.bad.length}/${wu.checks}`);
   wu.bad.forEach((x) => console.log('  ', x));
   bad += wu.bad.length;
-  const r = await spawnPool(process.execPath, [new URL('../test/test_fenykl.mjs', import.meta.url).pathname, '--jobs'], { env: { ...process.env, OM_EMU_MODEL: 'E137' } });
-  const lines = (r.stdout + r.stderr).trim().split('\n');
-  console.log(lines.find((l) => /^E137's image engine jobs/.test(l)) ?? "E137's image engine jobs: FAILED");
-  if (r.status !== 0) { lines.filter((l) => l.startsWith('   ') || /Error/.test(l)).slice(0, 12).forEach((l) => console.log('  ', `fenykl: ${l.trim()}`)); bad += 1; }
+  for (const [m, flag] of [['E137', '--jobs'], ['E148', '--jobs148']]) {
+    const r = await spawnPool(process.execPath, [new URL('../test/test_fenykl.mjs', import.meta.url).pathname, flag], { env: { ...process.env, OM_EMU_MODEL: m } });
+    const lines = (r.stdout + r.stderr).trim().split('\n');
+    console.log(lines.find((l) => l.startsWith(`${m}'s image engine jobs`)) ?? `${m}'s image engine jobs: FAILED`);
+    if (r.status !== 0) { lines.filter((l) => l.startsWith('   ') || /Error/.test(l)).slice(0, 12).forEach((l) => console.log('  ', `fenykl: ${l.trim()}`)); bad += 1; }
+  }
+}
+// OMKit's effects in RAW on the image engine's emulator (host/rawfx.mjs), no firmware: the parts, and with an OMKit
+// checkout in $OM_OMKIT its programs against their formulas and whole effects on a short still
+if (take("OMKit's effects in RAW")) {
+  const { rawfxUnits, programUnits, effectUnits } = await import('../test/test_rawfx.mjs');
+  const omkit = process.env.OM_OMKIT, u = rawfxUnits(), p = omkit ? programUnits(omkit) : null, e = omkit ? await effectUnits(omkit) : null;
+  console.log(`OMKit's effects in RAW: units ${u.checks - u.bad.length}/${u.checks}; its programs ${p ? `${p.checks - p.bad.length}/${p.checks}` : 'NOT RUN'}; whole effects ${e ? `${e.checks - e.bad.length}/${e.checks}` : 'NOT RUN'}`);
+  [...u.bad, ...(p?.bad ?? []), ...(e?.bad ?? [])].forEach((x) => console.log('  ', x));
+  bad += u.bad.length + (p?.bad.length ?? 0) + (e?.bad.length ?? 0);
+  if (!p) notRun("OMKit's programs against their formulas, and whole effects", 'no OMKit checkout: set OM_OMKIT (BLOBS.md)');
+  else if (e.skipped.length) notRun(`the effects ${e.skipped.join(', ')}`, 'this OMKit tree does not have them (omk_fxsx.h, Caduceus)');
+}
+// the comparison of such an effect with a photo (host/photocompare.mjs), no firmware: on a camera the test makes
+if (take("an effect against a photo")) {
+  const { photocompareUnits } = await import('../test/test_photocompare.mjs');
+  const r = photocompareUnits();
+  console.log(`an effect against a photo: ${r.checks - r.bad.length}/${r.checks}`);
+  r.bad.forEach((x) => console.log('  ', x));
+  bad += r.bad.length;
 }
 // the pipeline block's and the JPEG codec's model (S-IMGPIPE) on a bare machine and the lab's baseline JPEG decoder
 // against the independent one; the firmware's driver on the model runs in playDecodeSession above
@@ -1737,6 +1759,16 @@ if (take("the OM-5 II's choice screens and viewfinder")) {
   failed.forEach((x) => console.log('  ', x));
   bad += rs.filter((r) => r.status !== 0).length;
 }
+// the settings of a photo without taking it (test_photosettings.mjs): the units on a synthetic image, then the photo
+// tokens on E148 and, against a shot's own record, on E147, in processes of their own
+if (take("photo settings without a shot")) {
+  const { photoSettingsUnits } = await import('../test/test_photosettings.mjs');
+  const u = await photoSettingsUnits();
+  const rs = await Promise.all(['E148', 'E147'].map(async (m) => [m, await spawnPool(process.execPath, [new URL('../test/test_photosettings.mjs', import.meta.url).pathname, '--session'], { env: { ...process.env, OM_EMU_MODEL: m } })]));
+  console.log(`photo settings without a shot: units ${u.checks - u.bad.length}/${u.checks}, ${rs.map(([m, r]) => `${m} ${r.status === 0 ? 'ok' : 'FAILED'}`).join(', ')}`);
+  [...u.bad, ...rs.flatMap(([m, r]) => (r.status === 0 ? [] : (r.stdout + r.stderr).trim().split('\n').map((l) => `${m}: ${l.trim()}`)))].forEach((x) => console.log('  ', x));
+  bad += u.bad.length + rs.filter(([, r]) => r.status !== 0).length;
+}
 // a power-on with the first card slot empty and the media status around a removal (test_nocard.mjs): its units, E143
 // here, E147 in a process of its own
 if (take("no card at the start, the media status")) {
@@ -2028,6 +2060,26 @@ if (take("nav rules")) {
   console.log(`nav rules: static ${a.checks - a.bad.length}/${a.checks}, sessions ${b.checks - b.bad.length}/${b.checks}`);
   [...a.bad, ...b.bad].forEach((x) => console.log('  ', x));
   bad += a.bad.length + b.bad.length;
+}
+// the C3D drawing's library: the software OpenVG and the glue without firmware, then E148's own Color Creator code over it
+// on a bare core in a process of its own (test_openvg.mjs, test_c3dvg.mjs)
+if (take("C3D drawing library")) {
+  const { openvgUnits } = await import('../test/test_openvg.mjs'), { c3dvgUnits, c3dvgNative } = await import('../test/test_c3dvg.mjs');
+  const vu = openvgUnits(), cu = c3dvgUnits(), r = await c3dvgNative();
+  if (r === null) notRun("E148's drawing code over S-C3DVG", 'its main block is not unpacked');
+  console.log(`C3D drawing library: OpenVG ${vu.checks - vu.bad.length}/${vu.checks}, glue ${cu.checks - cu.bad.length}/${cu.checks}; E148's own code ${r === null ? 'NOT RUN' : r.status === 0 ? 'ok' : 'FAILED'}`);
+  const lines = r && r.status !== 0 ? r.lines : [];
+  [...vu.bad, ...cu.bad, ...lines].forEach((x) => console.log('  ', x));
+  bad += vu.bad.length + cu.bad.length + (lines.length ? 1 : 0);
+}
+// the camera's own C3D drawing in a session (--c3d native): Color Creator on E148 and E144, its wheel, both dials and the
+// way back to shooting; E143's refusal (test_c3dvg.mjs c3dvgSessions)
+if (take("C3D drawing sessions")) {
+  const { c3dvgSessions } = await import('../test/test_c3dvg.mjs'), r = await c3dvgSessions();
+  for (const m of r.not_run) notRun(`Color Creator with --c3d native on ${m}`, 'its blocks or its .BIN are not there');
+  console.log(`C3D drawing sessions: ${r.checks - r.bad.length}/${r.checks}`);
+  r.bad.forEach((x) => console.log('  ', x));
+  bad += r.bad.length;
 }
 // subject detection's frames: the scene's subject boxes and DISP_FRAME's transform without firmware, then a play
 // session on E143 whose DISP_FRAME draws the frames from MDET's own table on the scene's rider while the setting names
