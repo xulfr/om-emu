@@ -15,8 +15,9 @@
 //               stays on, the exposure's time, the position, the depth and the lens's drive; the others 0
 //   A-CAFUNIT   the defocus given is the distance from the lens to the measured position in pulses; the lens is there
 //               at the next frame (no lens lag, no measurement noise unless the track gives it)
-// Not here (4.4.15, Open): which AF area is measured (the choice among the areas, the face's and the subject's), the
-// scan when nothing is measured, the prediction of a moving subject for the exposure, and the lens's own frames.
+// Not here (4.4.15): which AF area is measured (the order of the targets is read, the choice among the measured areas
+// needs sensor data), the scan when nothing is measured, the prediction of a moving subject for the exposure, and the
+// lens's own frames.
 import { HLE } from './hle.mjs';
 import { FirmwareError } from './errors.mjs';
 import { cafLockOn } from '../fw/facts.mjs';
@@ -40,7 +41,7 @@ const FNUMBER = 2.8;
 export class CafBench {
   // env: { rom, createHash }: the body's run-time image (checks/lib/env.mjs loadImage); depth: the focus depth in pulses
   constructor(env, { depth = 42 } = {}) {
-    this.f = cafLockOn(env.rom);
+    try { this.f = cafLockOn(env.rom); } catch (e) { throw new CafError(`C-AF: ${e.message}`); }   // (E125, E134, E137: another form)
     if (!this.f) throw new CafError('C-AF: this firmware has no lock-on in the form the rule reads (src/fw/facts.mjs cafLockOn)');
     this.lab = new HLE(env);
     this.lab.install_base_stubs();

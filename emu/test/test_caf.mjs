@@ -51,13 +51,14 @@ export async function cafUnits() {
 // each level: [whether it holds, the time, the threshold of a jump to a larger position, to a smaller one], the
 // immediates of the start's five cases (E148 run-time 0x60719aa5, 0x60719abf, 0x60719add, 0x60719afb, 0x60719b18, D)
 const SETTINGS = { '-2': [false, 100, 0xa0, 0xa0], '-1': [true, 200, 0xa0, 0x50], 0: [true, 400, 0x80, 0x30], 1: [true, 800, 0x60, 0x28], 2: [true, 1600, 0x42, 0x20] };
-// E148's `mov 400,d0` of level 0's time (run-time 0x60719ae5, D), for the control
-const TIME_0 = { at: 0x506f8ac5, from: [0x2c, 0x90, 0x01], to: [0x2c, 0x64, 0x00] };
+// `mov 400,d0` of level 0's time, the only one in the start's first 512 bytes (E148 run-time 0x60719ae5, D), for the control
+const TIME_0 = { from: [0x2c, 0x90, 0x01], to: [0x2c, 0x64, 0x00], span: 512 };
 
 // env: {rom, createHash} in place of the model's unpacked blocks
 export async function cafSession(env = null) {
   const t = tester(), { ok } = t;
   const { CafBench, LEVELS, runTrack, spans } = await import('../src/lab/caf.mjs');
+  const { cafLockOn } = await import('../src/fw/facts.mjs');
   env ??= await import('../checks/lib/env.mjs').then(({ loadImage, createHash }) => ({ rom: loadImage(), createHash }));
   const bench = new CafBench(env);
   const line = (r) => spans(r.frames).map((s) => `${s.name}:${s.frames}`).join(' ');
@@ -84,9 +85,10 @@ export async function cafSession(env = null) {
     ok(line(walk) === 'follow:90 hold:6 back:1 follow:14' && walk.frames.slice(20, 90).every((f) => f.line.valid && f.line.slope > 0) && back.lens + back.drive === 541, `a subject that walks, then covered: ${line(walk)}, back at ${back?.lens + back?.drive}`);
   } finally { bench.close(); }
   // controls
-  const o = TIME_0.at - 0x50000000, rom = env.rom.slice();
-  ok(TIME_0.from.every((b, k) => rom[o + k] === b), 'control: level 0\'s time where the test changes it');
-  rom.set(TIME_0.to, o);
+  const rom = env.rom.slice(), init = cafLockOn(rom).init - 0x50000000;
+  const times = Array.from({ length: TIME_0.span }, (_, k) => init + k).filter((o) => TIME_0.from.every((b, k) => rom[o + k] === b));
+  ok(times.length === 1, `control: level 0's time at one place of the start: ${times.length}`);
+  rom.set(TIME_0.to, times[0]);
   const other = new CafBench({ ...env, rom });
   try {
     const r = runTrack(other, { level: 0, track: 'still:1000 jump:1000 still:1000' });

@@ -79,7 +79,7 @@
 // subject
 // detection's frames on E143
 // (test_subject.mjs), CPU 3's MDET_DL natively with the DML engine's model on E143 (test_mdet.mjs),
-// the lens on the mount natively on E143, E146 and E147 (test_lens.mjs), play's WAIT:ms in slices on the same three
+// the lens on the mount natively on E143, E144, E146, E147 and E148 (test_lens.mjs), play's WAIT:ms in slices on the same three
 // (test_waitslice.mjs), the resource tables loaded
 // natively from the NAND on E143 (test_resnand.mjs), the SCPU's Cortex-M4 core
 // (test_m4.mjs: hand-written vectors, QEMU's recorded vectors, the SCPU image from reset to its first unmodelled
@@ -2864,10 +2864,10 @@ if (take("SSG1's command unit (S-CAMFE) in play")) {
   bad += r.bad.length;
 }
 // the lens on the mount natively: the serial controller, the deferred-call triggers, S-LENSMCU, the driver's start:
-// E143 here, E146 and E147 each in a process of its own (the model is fixed when the lab is imported)
+// E143 here, E144, E146, E147 and E148 each in a process of its own (the model is fixed when the lab is imported)
 if (take("the native lens")) {
   const { lensUnits, lensSession } = await import('../test/test_lens.mjs');
-  const othersRun = Promise.all(['E146', 'E147'].map(async (m) => {
+  const othersRun = Promise.all(['E144', 'E146', 'E147', 'E148'].map(async (m) => {
     const r = await spawnPool(process.execPath, [new URL('../test/test_lens.mjs', import.meta.url).pathname, '--session'], { env: { ...process.env, OM_EMU_MODEL: m } });
     return [m, r.status, (r.stdout + r.stderr).trim().split('\n').filter((l) => l.startsWith('   ') || r.status !== 0)];
   }));
@@ -2998,15 +2998,16 @@ if (take("the lab's call on a synthetic block")) {
   bad += su.bad.length;
 }
 // continuous AF's lock-on natively with a pretend subject (test_caf.mjs; docs/hle-gaps/4.4.md 4.4.15): its units here,
-// E148 in a process of its own
+// E148, E144 and E139 each in a process of its own
 if (take("continuous AF's lock-on")) {
   const { cafUnits } = await import('../test/test_caf.mjs');
-  const rRun = spawnPool(process.execPath, [new URL('../test/test_caf.mjs', import.meta.url).pathname, '--session'], { env: { ...process.env, OM_EMU_MODEL: 'E148' } });
-  const cu = await cafUnits(), r = await rRun;
-  console.log(`continuous AF's lock-on: units ${cu.checks - cu.bad.length}/${cu.checks}; E148 ${r.status === 0 ? 'ok' : 'FAILED'}`);
+  const run = async (model) => [model, await spawnPool(process.execPath, [new URL('../test/test_caf.mjs', import.meta.url).pathname, '--session'], { env: { ...process.env, OM_EMU_MODEL: model } })];
+  const runs = Promise.all(['E148', 'E144', 'E139'].map(run));
+  const cu = await cafUnits(), rs = await runs;
+  console.log(`continuous AF's lock-on: units ${cu.checks - cu.bad.length}/${cu.checks}; ${rs.map(([m, r]) => `${m} ${r.status === 0 ? 'ok' : 'FAILED'}`).join(', ')}`);
   cu.bad.forEach((x) => console.log('  ', x));
-  if (r.status !== 0) console.log((r.stdout + r.stderr).trim());
-  bad += cu.bad.length + (r.status === 0 ? 0 : 1);
+  rs.filter(([, r]) => r.status !== 0).forEach(([m, r]) => console.log(`${m}: ${(r.stdout + r.stderr).trim()}`));
+  bad += cu.bad.length + rs.filter(([, r]) => r.status !== 0).length;
 }
 // the SCPU's Cortex-M4 core: hand-written vectors, QEMU's recorded vectors, the SCPU image from its reset vector
 if (take("Cortex-M4 core")) {

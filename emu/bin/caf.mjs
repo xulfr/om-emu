@@ -28,12 +28,17 @@ const say = (s) => process.stdout.write(`${s}\n`);
 
 async function main() {
   const a = parseArgs(PROG, argv, SPEC);
-  const { CafBench, parseTrack, optics, runTrack, spans } = await importLab(PROG, new URL('../src/lab/caf.mjs', import.meta.url));
+  const { CafBench, CafError, parseTrack, optics, runTrack, spans } = await importLab(PROG, new URL('../src/lab/caf.mjs', import.meta.url));
   const lens = { focal: a.focal, fnumber: a.fnumber, nearIsLarger: !a.near_smaller };
   let track;
   try { track = parseTrack(a.track.join(' ')); optics(lens).position(a.start); } catch (e) { throw e instanceof RangeError ? new UsageError(e.message, usage(PROG, SPEC)) : e; }
   if (await provision(PROG, { make: false })) return 1;       // no download here: a model without its blocks is refused
-  const bench = new CafBench({ rom: loadImage(), createHash });
+  let bench;
+  try { bench = new CafBench({ rom: loadImage(), createHash }); } catch (e) {
+    if (!(e instanceof CafError)) throw e;
+    process.stderr.write(`${PROG}: ${e.message}\n`);
+    return 1;
+  }
   try {
     for (const level of a.level === 'all' ? [-2, -1, 0, 1, 2] : [Number(a.level)]) {
       const { settings, frames } = runTrack(bench, { level, track, start: a.start, fps: a.fps, lens });
