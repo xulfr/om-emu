@@ -8925,6 +8925,95 @@ export function rulePlaces(facts) {
     ...(facts.lens.aperture !== null ? [[LENS_APERTURE_E143, { to: facts.lens.aperture, how: 'aperture-copy' }]] : []),
   ]);
 }
+
+// The C3D drawing's graphics library (src/lab/c3dvg.mjs), read from the image. The vendor's OpenVG / EGL library keeps
+// two tables of {name, function} rows for eglGetProcAddress (E148 0x602939d8 and 0x60293bc0, run-time, D), so every
+// entry has its standard's name on any body that holds the library. A build whose compiler emits CALL enters most of
+// them past the prologue (`movm regs,(sp); add -n,sp`, run by the CALL itself), a pointer at the prologue: `entries` gives
+// each function's place, vgBody below its body and its return's frame.
+// The rest is the application's side, D on E148 1.1:
+//   window   the vendor's native window layer, which has no names: the application's surface set-up is the one function
+//            outside the library that calls eglCreateWindowSurface (0x60cceee0), and of the calls it makes the two before
+//            eglGetDisplay are the layer's open (0x613de9ec) and its display (0x613dea5b), the one between eglBindAPI and
+//            eglChooseConfig its window's create (0x613df2a0); in the tear-down (0x60ccf090, the one function that calls
+//            eglDestroyContext) the call before eglTerminate destroys the window (0x613df36f) and the last closes the
+//            layer (0x613dea22). eglGetError is called on failures and passed over. Each as the call's target
+//   buffers  the word of the two display buffers the drawing's START gives, written by the tiny setter
+//            `mov W,a1; mov (a0),d0; mov (4,a0),d1; mov d0,(a1); mov d1,(4,a1); retf` (0x60ccd2e0: 0xa264391c)
+//   present  the application's callback for a finished frame (0x60cd0155: d0 the buffer, d1 the width, a0 the height, a1
+//            the stride, the format on the stack), which keeps the buffer in a word and sends its address on, with the
+//            operands of the one CALL that reaches it
+// Returns undefined on a build without the name tables; throws where a table is there and the rest is not of this form.
+const VG_NAME = /^(egl|vg|vgu)[A-Z][A-Za-z0-9]+$/, VG_ROWS_MIN = 10;
+const PAIR_SETTER = [0xfc, 0xdd, null, null, null, null, 0x70, 0xf8, 0x04, 0x04, 0x61, 0xf8, 0x15, 0x04, 0xde, 0x00, 0x00];
+const FRAME_DONE = [0xfc, 0x81, null, null, null, null, 0x58, 0x08, 0xfc, 0xdc, null, null, null, null, 0xa0, 0x00];
+export function vgLibrary(img) {
+  const rule = 'vgLibrary', { base } = imageBase(img), inImage = (a) => a >= base && a < base + img.length;
+  const name = (a) => {
+    if (!inImage(a)) return null;
+    let s = ''; for (let o = a - base; o < img.length && img[o] && s.length < 64; o++) s += String.fromCharCode(img[o]);
+    return VG_NAME.test(s) ? s : null;
+  };
+  const row = (o) => { const n = o >= 0 && o + 8 <= img.length ? name(u32(img, o)) : null; return n !== null && inImage(u32(img, o + 4)) ? n : null; };
+  const entries = {};
+  for (const seed of ['eglSwapBuffers', 'vgDrawPath']) {
+    const rows = findString(img, seed, { nul: true, after: true }).flatMap((s) => wordsOf(img, base + s)).filter((o) => row(o) !== null && (row(o - 8) ?? row(o + 8)) !== null);
+    if (!rows.length) return undefined;
+    if (rows.length > 1) throw new Error(`${rule}: ${rows.length} tables name ${seed}, want one`);
+    let from = rows[0], to = rows[0];
+    while (row(from - 8) !== null) from -= 8;
+    while (row(to + 8) !== null) to += 8;
+    if ((to - from) / 8 + 1 < VG_ROWS_MIN) throw new Error(`${rule}: ${seed}'s table has ${(to - from) / 8 + 1} rows`);
+    for (let o = from; o <= to; o += 8) entries[row(o)] = u32(img, o + 4) - base + 0x50000000;
+  }
+  // a call's target is the entry or its body
+  const at = new Map(Object.entries(entries).flatMap(([n, e]) => [[e - 0x50000000, n], [vgBody(img, e).body - 0x50000000, n]]));
+  const lib = Object.values(entries).map((e) => e - 0x50000000), low = Math.min(...lib), high = Math.max(...lib);
+  // the application's function that calls entry n: its calls into the library, from its first to its last
+  const sequence = (n) => {
+    const sites = callsWhere(img, (t) => at.get(t) === n).filter((c) => c.at < low || c.at > high);
+    if (sites.length !== 1) throw new Error(`${rule}: ${sites.length} calls of ${n} outside the library, want one`);
+    let from = sites[0].at, to = sites[0].at;
+    while (!isRet(img, from - 3)) from--;
+    while (!isRet(img, to)) to++;
+    return callsWhere(img, (t) => t >= low - VG_NEAR && t <= high + VG_NEAR).filter((c) => c.at >= from && c.at < to && at.get(c.to) !== 'eglGetError')
+      .map((c) => ({ to: c.to, name: at.get(c.to) ?? null }));
+  };
+  const steps = (n, want) => {
+    const s = sequence(n), got = s.map((c) => c.name ?? '-').join(' ');
+    if (got !== want.map((w) => (w[0] === '=' ? '-' : w)).join(' ')) throw new Error(`${rule}: the function that calls ${n} calls ${got}`);
+    return Object.fromEntries(want.flatMap((w, i) => (w[0] === '=' ? [[w.slice(1), s[i].to + 0x50000000]] : [])));
+  };
+  const window = {
+    ...steps('eglCreateWindowSurface', ['=open', '=display', 'eglGetDisplay', 'eglInitialize', 'eglBindAPI', '=create', 'eglChooseConfig', 'eglCreateContext', 'eglCreateWindowSurface', 'eglMakeCurrent']),
+    ...steps('eglDestroyContext', ['eglMakeCurrent', 'eglDestroySurface', 'eglDestroyContext', '=destroy', 'eglTerminate', 'eglReleaseThread', '=close']),
+  };
+  const setter = oneAt(img, PAIR_SETTER, rule, 'setters of the display buffers');
+  if (setter === null) throw new Error(`${rule}: no setter of the display buffers`);
+  const done = [];
+  for (let o = img.indexOf(0xfc); o >= 0; o = img.indexOf(0xfc, o + 1)) if (bytesAt(img, o, FRAME_DONE) && u32(img, o + 2) === u32(img, o + 10)) done.push(o);
+  if (done.length !== 1) throw new Error(`${rule}: ${done.length} callbacks for a finished frame, want one`);
+  const swaps = callsWhere(img, (t) => t === done[0]);
+  if (swaps.length !== 1) throw new Error(`${rule}: the callback for a finished frame has ${swaps.length} callers, want one`);
+  const c = swaps[0].at, k = img[c] === 0xdd ? 5 : 3;
+  return { entries, window, buffers: u32(img, setter + 2), present: { fn: done[0] + 0x50000000, mask: img[c + k], size: img[c + k + 1] } };
+}
+const VG_NEAR = 0x10000;
+// The body of a function that may open with `movm regs,(sp)` and `add -n,sp` (n of 8 or 16 bits): {body, mask, size}, its place after them
+// (the address its CALLs name) and the operands of its own `ret regs,size`: size is n and the registers' four bytes
+// each. A function with neither gives itself, 0 and 0 (its return is `rets` or a retf)
+export function vgBody(img, fn) {
+  let o = fn - 0x50000000, mask = 0, size = 0;
+  if (img[o] === 0xcf) {
+    mask = img[o + 1]; o += 2;
+    if (mask & 0x0f) throw new Error(`vgBody: ${h8(fn)} saves registers other than d2, d3, a2 and a3`);
+    for (let b = mask; b; b &= b - 1) size += 4;
+  }
+  if (img[o] === 0xf8 && img[o + 1] === 0xfe && img[o + 2] >= 0x80) { size += 0x100 - img[o + 2]; o += 3; }
+  else if (img[o] === 0xfa && img[o + 1] === 0xfe && img[o + 3] >= 0x80) { size += 0x10000 - (img[o + 2] | img[o + 3] << 8); o += 4; }
+  return { body: o + 0x50000000, mask, size };
+}
+
 // placedRulePlaces(facts, e143, place), from readPlacedFacts' result (e143: E143's main block; place: the port's
 // place(), E143 address -> {to} or null): E143's AE init at the one the interpolation's wrapper follows (aeInit, how
 // 'ae-wrapper') or at the row form's (aeRows, 'ae-rows'), and there the exposure plan at the block its calculation
