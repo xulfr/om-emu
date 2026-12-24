@@ -2040,6 +2040,26 @@ if (take("nav rules")) {
   [...a.bad, ...b.bad].forEach((x) => console.log('  ', x));
   bad += a.bad.length + b.bad.length;
 }
+// the C3D drawing's library: the software OpenVG and the glue without firmware, then E148's own Color Creator code over it
+// on a bare core in a process of its own (test_openvg.mjs, test_c3dvg.mjs)
+if (take("C3D drawing library")) {
+  const { openvgUnits } = await import('../test/test_openvg.mjs'), { c3dvgUnits, c3dvgNative } = await import('../test/test_c3dvg.mjs');
+  const vu = openvgUnits(), cu = c3dvgUnits(), r = await c3dvgNative();
+  if (r === null) notRun("E148's drawing code over S-C3DVG", 'its main block is not unpacked');
+  console.log(`C3D drawing library: OpenVG ${vu.checks - vu.bad.length}/${vu.checks}, glue ${cu.checks - cu.bad.length}/${cu.checks}; E148's own code ${r === null ? 'NOT RUN' : r.status === 0 ? 'ok' : 'FAILED'}`);
+  const lines = r && r.status !== 0 ? r.lines : [];
+  [...vu.bad, ...cu.bad, ...lines].forEach((x) => console.log('  ', x));
+  bad += vu.bad.length + cu.bad.length + (lines.length ? 1 : 0);
+}
+// the camera's own C3D drawing in a session (--c3d native): Color Creator on E148 and E144, its wheel, both dials and the
+// way back to shooting; E143's refusal (test_c3dvg.mjs c3dvgSessions)
+if (take("C3D drawing sessions")) {
+  const { c3dvgSessions } = await import('../test/test_c3dvg.mjs'), r = await c3dvgSessions();
+  for (const m of r.not_run) notRun(`Color Creator with --c3d native on ${m}`, 'its blocks or its .BIN are not there');
+  console.log(`C3D drawing sessions: ${r.checks - r.bad.length}/${r.checks}`);
+  r.bad.forEach((x) => console.log('  ', x));
+  bad += r.bad.length;
+}
 // subject detection's frames: the scene's subject boxes and DISP_FRAME's transform without firmware, then a play
 // session on E143 whose DISP_FRAME draws the frames from MDET's own table on the scene's rider while the setting names
 // motorsports, one on the EVF (with MENU in and out), one switched from the TFT to the EVF under camapp 1 (the frame

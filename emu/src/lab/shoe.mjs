@@ -73,6 +73,10 @@ export function allowIndexPage(sim, index, err) {
   const regs = [...Array(REG_WORDS).keys()].map((k) => sim.u32(SHOE_E143.regs + REG_STRIDE * index + 4 * k) >>> 0).filter((a) => a);
   const pageOf = (a) => (a & ~0xFFF) >>> 0, page = regs.length ? pageOf(regs[0]) : null;
   if (!regs.length || regs.some((a) => pageOf(a) !== page)) throw err(`index ${index}'s registers ${regs.map(h8).join(' ')} are not one page`);
+  return allowPage(sim, page, err);
+}
+// A register page allowed in the lab stub, which keeps what is written to it. Returns the page
+export function allowPage(sim, page, err) {
   let slot = -1;
   for (let i = 0; i < NALLOW && slot < 0; i++) {
     const w = STUB + ALLOW + 12 * i;

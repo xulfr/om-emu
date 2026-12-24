@@ -18,6 +18,7 @@ import { SdCard, cardSectors } from './sdcard.mjs';
 import { NativeLens, lockLens } from './lens.mjs';
 import { lensOf } from './lenses.mjs';
 import { ResNand } from './resnand.mjs';
+import { C3dTasks } from './c3dtasks.mjs';
 import { IoExpanders, PowerOff, PowerError, POWER_OFF, startPowerManager, laterInits, ioexpKeyPath, ioexpPbhInit } from './power.mjs';
 import { SCAN_IDLE } from './scpudev.mjs';
 import { dpcInit, sioStart, powerTaskStart } from './bodystart.mjs';
@@ -1686,6 +1687,11 @@ export class PlaySession extends N.NavSession {
     const rotate = opts.rotate ?? 'auto';
     if (!['off', 'on', 'auto'].includes(rotate)) throw new ValueError(`rotate ${show(rotate)}: off, on or auto`);
     if (rotate === 'on' && !MODEL_INFO.acc?.rotate) throw new ValueError(`--rotate on: ${MODEL} has no PER_ROTATE in the lab (src/fw/models.mjs acc.rotate)`);
+    // the C3D drawing natively (--c3d stand-in|native; src/lab/c3dtasks.mjs): its tasks and renderers over a software
+    // OpenVG. On E143_FAMILY two of the tasks run on CPU 1, where the drawing's library is not stood in
+    const c3d = opts.c3d ?? 'stand-in';
+    if (!['stand-in', 'native'].includes(c3d)) throw new ValueError(`c3d ${show(c3d)}: stand-in or native`);
+    if (c3d === 'native' && E143_FAMILY.includes(MODEL)) throw new ValueError(`--c3d native: ${MODEL}'s drawing tasks run on CPU 1, where the lab does not stand in for the library`);
     // CPU 2 natively (--cpu2 auto|stand-in|native; native E143's default, and E146's and E147's since 2026-12-05,
     // docs/hle-gaps/4.1.md 4.1.34, 4.1.41; src/lab/cpu2.mjs, src/core/cores.mjs): the machine gets a second core; auto
     // (the default) is native on E143_FAMILY and stand-in elsewhere. The data-cache model (--strict cache,
@@ -1819,6 +1825,8 @@ export class PlaySession extends N.NavSession {
     this.hdmi_plugged = false;
     this.hdmi_view = hdmi === 'on' ? new HdmiView(this) : null;   // the live view on channel 0 (hdmilv.mjs)
     this.audio_on = audioOn;
+    this.c3d_on = c3d === 'native';
+    this.c3d_tasks = null;         // H-C3DTASKS (c3dtasks.mjs), from the bring-up on with --c3d native
     this.audio_hw = null;          // the audio hardware (audiohw.mjs), from the bring-up on with --audio auto or on
     this.sound_area = null;        // the sound area S-RESNAND serves: 'host' (env.soundArea), S-SOUNDRES's or null (erased)
     if (opts.mutant === 'monitor-inverted') set_bit(this.images[MONITOR_OPEN[0]], MONITOR_OPEN[1], MONITOR_OPEN[2], 0);   // the monitor reads closed: touches rejected
@@ -2154,12 +2162,14 @@ export class PlaySession extends N.NavSession {
     // inside the start's step, which then ended past the date prompt (docs/hle-gaps/4.1.md 4.1.37)
     if (this.audio_on) { this.audio_hw = new AudioHw(this); this.audio_hw.bring_up(); }
     if (this.lens) this.lens.bring_up();
+    if (this.c3d_on) { this.c3d_tasks = new C3dTasks(this); this.c3d_tasks.bring_up(); }
     // H-PWRLATER (opt-in): the power manager's later inits once the deferred calls' handlers are attached (H-DPCINIT,
     // with the native lens in its bring-up just above), as the boot runs them after the lens init (power.mjs)
     if (this.power_manager && (o.power_later ?? envVar(this.env, 'power_later', 'OM_POWER_LATER')) === 'on') this.power_manager.later = laterInits(this, this.power_manager.tid);
     this.end('play-bring-up', 'bring-up', [], [], { idle_codes: this.idle_codes.map(h8), ...(this.uiin_init && { uiin_init: this.uiin_init }), ...(this.uiin_start && { uiin_start: this.uiin_start }), ...(this.storage && { storage: { ...this.storage.status(), log: this.storage.take_log() } }),
       ...(this.resnand && { resnand: { ...this.resnand.status(), log: this.resnand.take_log() } }), ...(resnandSkipped && { resnand: { skipped: resnandSkipped } }),
       ...(this.lens && { lens: { ...this.lens.status(), log: this.lens.take_log() } }),
+      ...(this.c3d_tasks && { c3d: this.c3d_tasks.status() }),
       ...(this.audio_hw && { audio: { ...this.audio_hw.status(), log: this.audio_hw.take_log() } }) });
     // S-CAMAPP: the application starts, creates the GUI (H-GUIBYAPP) and takes it to its screen, on the EVF for an EVF
     // start (S-OUTDISP: its own 131 with lOutput 7); start 'menu' then presses MENU
