@@ -266,6 +266,7 @@ export class StrictLog {
   }
   // torn-code: before a CPU store into the image, its bytes that change; at a decode, both sides of a line changed
   changed(c, w, v) {
+    if (U8 === null) return;                              // no machine made yet: no memory to compare with
     for (let b = 0; b < w; b++) {
       const x = c + b;
       if (U8[DRAM_OFF + (x - 0x60000000)] !== ((v >>> (8 * b)) & 0xff)) this.written.set(x >>> 4, (this.written.get(x >>> 4) ?? 0) | 1 << (x & 15));
