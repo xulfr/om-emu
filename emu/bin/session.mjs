@@ -9,7 +9,7 @@
 //                            [--loaded auto|on|off] [--sec-ready] [--cpu-faults strict|lenient|report] [--strict on|cache|off] [--creative-dial K] [--held KEY]... [--a15 auto|off|on] [--device tft|evf]
 //                            [--hdmi off|on] [--c3d stand-in|native] [--rotate auto|off|on] [--cpu2 auto|stand-in|native] [--irq any|tb] [--time lab|machine [--insn-ns NS]]
 //                            [--camapp auto|1|2|3] [--play-native auto|on|off] [--lang CODE]
-//                            [--osd-errors fail|report] [--settle MS] [--out DIR] [--script FILE]... [TOKEN...]
+//                            [--osd-errors fail|report] [--on-reset fail|restart] [--settle MS] [--out DIR] [--script FILE]... [TOKEN...]
 // --c3d native runs the camera's own C3D drawing (Color Creator's wheel; play's --c3d, H-C3DTASKS), stand-in by default;
 // it reads the body's .BIN and is refused on E143, E146 and E147.
 // --rotate runs PER_ROTATE natively (play's --rotate, H-ROTINIT; auto by default: on where the body has it, E143,
@@ -19,6 +19,9 @@
 // allow it (emu/ARCHITECTURE.md F03; the TB-layout look model, tb, was removed on 2026-12-14).
 // --osd-errors fail, the default, fails a step in which the OSD engine refused a picture (no body's stock screens
 // have one: host/session.mjs osdFail); report only lists them.
+// --on-reset fail, the default, fails a step in which the firmware asks for the camera's reset (a crash's end, or a
+// card mod's own restart); restart starts the camera again within the step, with --card's card and --nvram's settings
+// (A-RESET-1), and lists each in the step's reset and the summary's resets: check there that only the wanted ones came.
 // --nvram is off by default (a blank camera at each start), unlike play's: a scripted verification starts from a known
 // camera unless told otherwise. --card FILE is written back in place at each session's end, as play's OM_EMU_CARD.
 // --no-card starts with the first slot empty (the card, --card's or a blank one, out of it until card:in); card:out
@@ -93,6 +96,7 @@ const SPEC = [
   { opt: '--play-native', type: 'str', choices: ['auto', 'on', 'off'], default: 'auto' },
   { opt: '--lang', type: 'str', default: 'en', metavar: 'CODE' },
   { opt: '--osd-errors', type: 'str', choices: ['fail', 'report'] },       // the default: openSession's, fail
+  { opt: '--on-reset', type: 'str', choices: ['fail', 'restart'] },        // the default: openSession's, fail
   { opt: '--settle', type: 'int', metavar: 'MS' },
   { opt: '--out', type: 'path', metavar: 'DIR' },
   { opt: '--script', type: 'path', repeat: true, metavar: 'FILE' },
@@ -121,7 +125,7 @@ async function main(argv) {
   let s;
   try {
     s = await openSession({ patch: a.patch, main: a.main, card: a.card, noCard: a.no_card, cardPut: a.card_put, cardDir: a.card_dir, modCode: a.mod_code, nand: a.nand, cardGet: a.card_get, nvram: a.nvram, loaded: a.loaded, cpuFaults: a.cpu_faults, secReady: a.sec_ready, strict: a.strict ?? undefined,
-      creativeDial: a.creative_dial, held: a.held, a15: a.a15, device: a.device, hdmi: a.hdmi, c3d: a.c3d, rotate: a.rotate, cpu2: a.cpu2, irq: a.irq, time: a.time, insnNs: a.insn_ns ?? null, camapp: a.camapp, playNative: a.play_native, lang: a.lang, osdErrors: a.osd_errors, settle: a.settle, out: a.out, tokens, say: err, onRecord: line });
+      creativeDial: a.creative_dial, held: a.held, a15: a.a15, device: a.device, hdmi: a.hdmi, c3d: a.c3d, rotate: a.rotate, cpu2: a.cpu2, irq: a.irq, time: a.time, insnNs: a.insn_ns ?? null, camapp: a.camapp, playNative: a.play_native, lang: a.lang, osdErrors: a.osd_errors, onReset: a.on_reset, settle: a.settle, out: a.out, tokens, say: err, onRecord: line });
   } catch (e) {
     if (!(e instanceof SessionRefused)) throw e;
     err(e.message);
