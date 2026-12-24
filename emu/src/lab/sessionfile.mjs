@@ -19,7 +19,7 @@ export const SESSION_FORMAT = 'om-emu session', SESSION_VERSION = 1;
 // the play options a session depends on, with their defaults (host/playcli.mjs ACTIONS; test_sessionlog.mjs compares)
 export const SAVED_ARGS = Object.freeze({ lang: 'en', device: 'tft', a15: 'auto', start: 'shooting', tab: '7,1,1', idle: 'wall', touch: 'gui',
   us_clock: 'lab', hdmi: 'off', audio: 'auto', c3d: 'stand-in', rotate: 'auto', take: 'auto', cpu2: 'auto', irq: 'any', cpu3: 'auto', cpu1: 'auto', time: 'machine',
-  insn_ns: null, camapp: 'auto', play_native: 'auto', creative_dial: null, held: Object.freeze([]), no_bgdraw: false, compose: 'boundary', debug_api: false,
+  insn_ns: null, camapp: 'auto', play_native: 'auto', creative_dial: null, usb: 'off', held: Object.freeze([]), no_bgdraw: false, compose: 'boundary', debug_api: false,
   x_mutant: null });
 const PAGE_FIELDS = ['client', 'cseq', 't_client'];
 // session_doc's fields that go into the file as they are

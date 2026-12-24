@@ -180,3 +180,69 @@ It prints, over the cells of 8x8 pixels where the emulator expects an effect, in
   matrix, curve and noise, and JPEGs written by Pillow: with Star Light at the emulator's own strength the emulator
   accounted for 99.3 % of it with two presses and 97.5 % with one. That shows the measuring works, and nothing about a
   camera.
+
+## Neural network layers
+
+`emu/bin/nn.mjs` runs layers of 16-bit values on the engine emulator and compares every output with a plain reference:
+
+    node emu/bin/nn.mjs --layer 3x3 --planes 16,32 --size 96x64      # a layer of made-up values
+    node emu/bin/nn.mjs --net net.json --out out.i16                 # layers one after the other, from files
+
+It needs no firmware. A layer is `1x1`, `3x3` (every input plane into every output plane) or `depthwise` (3 x 3, each
+plane by itself). There is no activation, pooling or stride.
+
+**What a layer computes** (`emu/refs/nn.mjs`): the sum starts at the bias. For each term in turn, weight times value over
+2^shift is rounded to the nearest (a half to the even one), held to 16 bits signed and added, and the sum is held to 16
+bits again. Outside the picture a value is 0. This is the arithmetic of nsud-dev's published engine contract, with the
+order of the terms fixed, so that a sum that meets a limit has one right answer.
+
+**What it shares with the effects.** The programs `NNP` (1 x 1) and `NNC` (3 x 3) go through `request()` of
+`emu/host/rawfx.mjs`, as OMKit's effects do, from files in OMKit's own format. `tools/nn/layers.py` makes them with the
+assembler of atx's [fenykl](https://github.com/atx/fenykl) (branch `feat-dsp` at `c67bb61`, MIT, Copyright (c) 2026 Josef
+Gajdusek), which stays outside this repository. `emu/host/nnprograms.json` holds the words, and the names and formulas of
+his instruction tables for the lists below. The words are what that assembler gives for `layers.py`; none is taken from a
+firmware image or from OMKit's files.
+
+**Memory.** A plane is its rows from the top, each filled up to 32 values, with a row of zeros above and one below for
+the 3 x 3 layers. The values that fill a row up do not matter. One job takes up to 8 input planes (`NNP`) or one (`NNC`)
+into up to 64 output planes, over a chunk of at most 96 or 255 vectors of 32 values. `emu/host/nn.mjs` cuts a layer into
+such jobs, and a later job goes on from what an earlier one left in the output.
+
+### Confirmed and assumed
+
+Each run lists the engine rules it used: every instruction, path from a result to a register file, transfer shape and
+habit of the control flow. All of them come from fenykl's measurements on an E-M10 Mark II.
+
+| Group | Rules (`1x1`, `3x3`) | What is known for the OM-5 Mark II |
+|---|---|---|
+| confirmed | 0, 0 | an OM-5 Mark II gave the exact result; `emu/host/nnconfirmed.json` is empty until a camera record is there |
+| shipped | 41, 52 | OMKit's Glow or Halation uses it and ships for this camera (D, `emu/host/nnused.json`). The engine takes the instruction; that its result is exact is not shown |
+| measured | 3, 4 | assumed (I) |
+| guessed | 1, 1 | the halt. fenykl infers what it means; every program ends with it, OMKit's too |
+
+The assumed ones are the ones a network rests on: the signed 16 x 16 multiplication (`S2 0x05`) and the saturating sum
+(`S0 0x29`) are in neither of OMKit's two effects. `--rules` lists every rule, and `--measured-only` refuses a run in which
+a value rests on an inferred rule. None does today (X, `emu/test/test_nn.mjs`).
+
+**Times are estimates.** They are fenykl's minimum times for an E-M10 Mark II, about 98 us of which is each job's fixed
+cost. Transfers of under 1 KiB were not timed, so a small layer has no estimate. The number of program words run is
+exact for the emulator.
+
+### What this does not prove
+
+- That an OM-5 Mark II gives the same bits. An equal result says that the programs are right by the emulator's rules.
+- Its speed, or what happens when Live View or a photo wants the engine or the memory at the same time.
+- That a network's accuracy survives 16 bits: the tool compares arithmetic, not detections.
+
+The two jobs of the check below also run through E148's own start, status and stop (X, `test_nn.mjs --e148`), with
+S-DSPJOB, S-DSPLOAD and S-DSPSETTER in the places named above.
+
+### The smallest camera check
+
+    node emu/bin/nn.mjs --camera-check DIR
+
+writes the two programs, a small job for each, and the 24,576 and 10,240 bytes they must leave in memory (from the
+reference, not from the emulator). It prints two commands for `tools/omkdebug.py dsp image`, which comes with OMKit and runs a
+program over USB on a card with OMKit's debug build (D). Each says whether all bytes are equal and how long the job took.
+A match would confirm the rules those jobs used, on that camera and firmware: add them to `nnconfirmed.json` with the
+record. A difference is as useful: the file from `--dump` shows which values differ. No camera has run these programs yet.

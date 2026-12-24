@@ -36,6 +36,7 @@
 // session_log): the session so far as a file --replay runs, in the result's log field.
 import * as P from './play.mjs';
 import { PlaySession, PlayError, BY_ID, KEPT_SWITCHES, MODE_DIAL, B7_GATE, envVar, usbRefusal, slot2Refusal } from './play.mjs';
+import { usbOption, fromBase64 } from './usbstore.mjs';
 import { LabError, ValueError, KeyError } from './errors.mjs';
 import { Unported } from '../core/mem.mjs';
 import { HostStopped } from '../machine.mjs';
@@ -529,7 +530,7 @@ export class Player {
       ...(this.camapp_components ? { camapp_components: true } : {}), ...(this.camapp_native_tra ? { camapp_native_tra: true } : {}),
       ...(this.camapp_native_tra && this.camapp_play_native ? { camapp_play_native: true } : {}), ...(this.cam_fe ? { cam_fe: true } : {}), ...(this.take_still ? { take_still: true } : {}),
       ...(this.camapp_native_tra && this.take_reply ? { camapp_take_reply: true } : {}),
-      ...(this.usb_start !== null ? { usb_start: this.usb_start } : {}), ...(this.usb_host ? { usb_host: true } : {}), ...(this.usb_dps ? { usb_dps: true } : {}), ...(this.dial_writer ? { dial_writer: true } : {}) };
+      ...(this.usb_start !== null ? { usb_start: this.usb_start } : {}), ...(this.usb_host ? { usb_host: true } : {}), ...(this.usb_dps ? { usb_dps: true } : {}), ...(usbOption(a.usb) === 'storage' ? { usb_storage: true } : {}), ...(this.dial_writer ? { dial_writer: true } : {}) };
   }
   open_session() {
     const a = this.a;
@@ -787,8 +788,9 @@ export class Player {
     if (this.session?.hdmi_port) used.push('S-HDMISINK', 'A-HDMI-1');                       // --hdmi on: the HDMI port, its sink
     if (this.session?.lab?.sim?.m?.devices?.hdmi?.scdcWrites()) used.push('A-HDMIDDCW');     // the HDMI open's SCDC write taken (hdmi.mjs)
     if (this.session?.usb_host?.answers.length) used.push('S-USBHOST');                    // the USB state query answered
+    if (this.session?.usb_store && this.session.usb_used) used.push(...this.session.usb_store.stand_ins());   // --usb storage
     if (this.session?.usb_dps) used.push('A-SHIPDPS');                                     // the DPS shipping info written
-    if (this.session?.usb_used) used.push('S-USBCABLE');                                   // a usb input ran
+    if (this.session?.usb_used && usbRefusal() === null) used.push('S-USBCABLE');                                   // a usb input ran
     if (this.session?.camapp?.outdev_done?.length) used.push('S-OUTDEV');                   // an output-device change taken (camapp.mjs)
     if (this.session?.camapp?.hdmi_aud_answered) used.push('S-HDMIAUD');                  // the HDMI driver's AUD_EXEC reply answered (camapp.mjs)
     if (this.session?.camapp?.calib_answered) used.push('A-HDMICAL');                      // the calibration word taken as set (camapp.mjs)
@@ -1124,7 +1126,7 @@ export class Player {
     const s = this.session, usb = usbRefusal(), slot2 = slot2Refusal();
     const card = s ? s.storage?.second?.card ?? null : this.env.card2?.open() ?? null;
     this.finish(inp, null, null, { ports: { session: s !== null,
-      usb: usb !== null ? { refused: usb } : { cable: s === null ? null : s.usb_cable_in() ? 'in' : 'out' },
+      usb: usb !== null && !s?.opts.usb_storage ? { refused: usb } : { cable: s === null ? null : s.usb_cable_in() ? 'in' : 'out' },
       card2: slot2 !== null ? { refused: slot2 } : { present: !!card?.present, kind: card?.kind ?? null, sectors: card?.sectors ?? null, file: this.env.card2?.file ?? null } } });
   }
   run() {
@@ -1476,7 +1478,7 @@ export class Player {
     if (t === 'usb') {
       // an unplug with the lever off from a session kept on: the application's own power-off, followed to its last
       // write (play.mjs unplug_power_watch, power_off_due; docs/hle-gaps/4.3.md 4.3.43), then the session closed
-      const rec = s.usb_input(get(inp, 'action'));
+      const rec = s.usb_input(get(inp, 'action'), has(inp, 'path') ? { path: get(inp, 'path'), bytes: has(inp, 'data') ? fromBase64(get(inp, 'data')) : null } : null);
       return s.power_off_due() ? this.power_close(rec) : rec;
     }
     if (t === 'card') {                                              // slot: 1 (the default) or 2; size: a new second card's GiB

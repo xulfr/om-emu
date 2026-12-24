@@ -6,7 +6,7 @@
 //   node emu/bin/session.mjs [--model CODE] [--patch FILE... | --main FILE] [--card FILE] [--no-card]
 //                            [--card-put DOS/PATH=LOCAL]... [--card-get DOS/PATH=LOCAL]... [--nvram off|FILE]
 //                            [--loaded auto|on|off] [--sec-ready] [--cpu-faults strict|lenient|report] [--strict on|cache|off] [--creative-dial K] [--held KEY]... [--a15 auto|off|on] [--device tft|evf]
-//                            [--hdmi off|on] [--c3d stand-in|native] [--rotate auto|off|on] [--cpu2 auto|stand-in|native] [--irq any|tb] [--time lab|machine [--insn-ns NS]]
+//                            [--hdmi off|on] [--usb off|storage] [--c3d stand-in|native] [--rotate auto|off|on] [--cpu2 auto|stand-in|native] [--irq any|tb] [--time lab|machine [--insn-ns NS]]
 //                            [--camapp auto|1|2|3] [--play-native auto|on|off] [--lang CODE]
 //                            [--lv-clip DIR|FILE [--lv-fps N] [--lv-end hold|loop]]
 //                            [--osd-errors fail|report] [--on-reset fail|restart] [--settle MS] [--out DIR] [--script FILE]... [TOKEN...]
@@ -40,7 +40,10 @@
 // scene:KEY=VALUE[,KEY=VALUE] (the scene before the lens, preset=moving, ev=3, shutter_s=1/125, af_point=X/Y,
 // layer.0.speed=2, ...), caf:start[:X,Y,WxH,MM] and caf:frame[:X,Y,WxH,MM] (C-AF's own start and one cycle of it on the
 // session's memory, where a card that answers its question for a subject is asked, src/lab/cafsubject.mjs; the box is
-// what the lens sees, its middle and size in 640 x 480 and its distance), usb:plug, usb:unplug (the USB cable), hdmi:plug, hdmi:unplug (the HDMI cable, with --hdmi on),
+// what the lens sees, its middle and size in 640 x 480 and its distance), usb:plug, usb:unplug (the USB cable), with
+// --usb storage usb:eject,
+// usb:put:DOS/PATH=LOCAL (a file, or a directory with all it holds), usb:mkdir:DOS/PATH, usb:rm:DOS/PATH and
+// usb:rmtree:DOS/PATH (the computer that has the card), hdmi:plug, hdmi:unplug (the HDMI cable, with --hdmi on),
 // switch:ID=V,
 // switch:ID+N or switch:ID-N (creative_dial, mode_dial, still_movie, lever, ...), power:off, restart[:card=FILE] (a new session in this process
 // on the same nvram file and card, or the card FILE), shot:FILE.png (the last published frame, /api/frame's pixels),
@@ -88,6 +91,7 @@ const SPEC = [
   { opt: '--a15', type: 'str', choices: ['auto', 'off', 'on'], default: 'auto' },
   { opt: '--device', type: 'str', choices: ['tft', 'evf'], default: 'tft' },
   { opt: '--hdmi', type: 'str', choices: ['off', 'on'], default: 'off' },
+  { opt: '--usb', type: 'str', choices: ['off', 'storage'], default: 'off' },
   { opt: '--c3d', type: 'str', choices: ['stand-in', 'native'], default: 'stand-in' },   // src/lab/c3dtasks.mjs
   { opt: '--lv-clip', type: 'path', metavar: 'DIR|FILE' },                        // src/lab/lvclip.mjs
   { opt: '--lv-fps', type: 'number', metavar: 'N' }, { opt: '--lv-end', type: 'str', choices: ['hold', 'loop'] },
@@ -129,7 +133,7 @@ async function main(argv) {
   let s;
   try {
     s = await openSession({ patch: a.patch, main: a.main, card: a.card, noCard: a.no_card, cardPut: a.card_put, cardGet: a.card_get, nvram: a.nvram, loaded: a.loaded, cpuFaults: a.cpu_faults, secReady: a.sec_ready, strict: a.strict ?? undefined,
-      creativeDial: a.creative_dial, held: a.held, a15: a.a15, device: a.device, hdmi: a.hdmi, c3d: a.c3d, lvClip: a.lv_clip === undefined ? null : { dir: a.lv_clip, fps: a.lv_fps, end: a.lv_end }, rotate: a.rotate, cpu2: a.cpu2, irq: a.irq, time: a.time, insnNs: a.insn_ns ?? null, camapp: a.camapp, playNative: a.play_native, lang: a.lang, osdErrors: a.osd_errors, onReset: a.on_reset, settle: a.settle, out: a.out, tokens, say: err, onRecord: line });
+      creativeDial: a.creative_dial, held: a.held, a15: a.a15, device: a.device, hdmi: a.hdmi, usb: a.usb, c3d: a.c3d, lvClip: a.lv_clip === undefined ? null : { dir: a.lv_clip, fps: a.lv_fps, end: a.lv_end }, rotate: a.rotate, cpu2: a.cpu2, irq: a.irq, time: a.time, insnNs: a.insn_ns ?? null, camapp: a.camapp, playNative: a.play_native, lang: a.lang, osdErrors: a.osd_errors, onReset: a.on_reset, settle: a.settle, out: a.out, tokens, say: err, onRecord: line });
   } catch (e) {
     if (!(e instanceof SessionRefused)) throw e;
     err(e.message);
