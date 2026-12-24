@@ -617,19 +617,22 @@ if (take("unit 11 (S-IMGPRO11)")) {
     if (b.status !== 0) { bl.filter((l) => l.startsWith('   ')).forEach((l) => console.log('  ', `${m}: ${l.trim()}`)); bad += 1; }
   }
 }
-// the image engine's emulator (src/dev/fenykl/, atx's fenykl ported) on its recorded words, and E137's own jobs on it
-// through the firmware's wrapper, setter, status and finisher (host/dspjob.mjs; test_fenykl.mjs --jobs, its process,
-// which runs the word units again before the jobs)
-if (take("the image engine's emulator and E137's jobs")) {
+// the image engine's emulator (src/dev/fenykl/, atx's fenykl ported) on its recorded words, and E137's and E148's
+// own jobs on it through the firmware's wrapper, setter, status and finisher (host/dspjob.mjs; test_fenykl.mjs --jobs and
+// --jobs148, processes of their own, which run the word units again before the jobs; OMKit's programs in the latter
+// with $OM_OMKIT)
+if (take("the image engine's emulator, E137's and E148's jobs")) {
   const { fenyklWordUnits } = await import('../test/test_fenykl.mjs');
   const wu = fenyklWordUnits();
   console.log(`the port on fenykl's recorded words: ${wu.checks - wu.bad.length}/${wu.checks}`);
   wu.bad.forEach((x) => console.log('  ', x));
   bad += wu.bad.length;
-  const r = await spawnPool(process.execPath, [new URL('../test/test_fenykl.mjs', import.meta.url).pathname, '--jobs'], { env: { ...process.env, OM_EMU_MODEL: 'E137' } });
-  const lines = (r.stdout + r.stderr).trim().split('\n');
-  console.log(lines.find((l) => /^E137's image engine jobs/.test(l)) ?? "E137's image engine jobs: FAILED");
-  if (r.status !== 0) { lines.filter((l) => l.startsWith('   ') || /Error/.test(l)).slice(0, 12).forEach((l) => console.log('  ', `fenykl: ${l.trim()}`)); bad += 1; }
+  for (const [m, flag] of [['E137', '--jobs'], ['E148', '--jobs148']]) {
+    const r = await spawnPool(process.execPath, [new URL('../test/test_fenykl.mjs', import.meta.url).pathname, flag], { env: { ...process.env, OM_EMU_MODEL: m } });
+    const lines = (r.stdout + r.stderr).trim().split('\n');
+    console.log(lines.find((l) => l.startsWith(`${m}'s image engine jobs`)) ?? `${m}'s image engine jobs: FAILED`);
+    if (r.status !== 0) { lines.filter((l) => l.startsWith('   ') || /Error/.test(l)).slice(0, 12).forEach((l) => console.log('  ', `fenykl: ${l.trim()}`)); bad += 1; }
+  }
 }
 // OMKit's effects in RAW on the image engine's emulator (host/rawfx.mjs), no firmware: the parts, and with an OMKit
 // checkout in $OM_OMKIT its programs against their formulas

@@ -7,8 +7,8 @@ measured its timing on cameras. The rules, the datapath, the stream engine and t
 follows his Python line for line and gives the same result and state on every call his own test suite makes
 (`tools/fenykl/README.md`).
 
-So far only the E-M5 III (E137) is wired: its jobs 0 to 10 run through the firmware's own code
-(`emu/host/dspjob.mjs`). No lab session reaches a job by itself yet, because the paths that submit jobs (focus
+Two bodies are wired: the jobs of the E-M5 III (E137, 0 to 10) and of the OM-5 Mark II (E148, 0 to 18) run through the
+firmware's own code (`emu/host/dspjob.mjs`). No lab session reaches a job by itself yet, because the paths that submit jobs (focus
 stacking, Live Composite, High Res Shot, the hardware copy) are stood in or not run.
 
 ## How a job runs
@@ -57,6 +57,20 @@ one and why.
 model update shows up there. Jobs 3, 5 and 7 expect state from the job before them in the focus-stack order 4, 5,
 3, 6, 7, so they can only run as a chain once job 4 does.
 
+## The OM-5 Mark II's jobs
+
+E148 has the E-M5 III's routines at other addresses (`engine` in `emu/src/fw/models.mjs`), a job record two words longer
+(19) and 19 programs in the table at `0x44300020`. X, `emu/test/test_fenykl.mjs --jobs148`:
+
+- Job 8 copies exactly and job 6's mode 1 blends within 1, both as on E137.
+- Job 13 is free: its setter `0x5030c792` only returns. OMKit posts its own programs as this job, with its own setter.
+  `DspJobs.runProgram` does the same with that setter stood in (S-DSPSETTER): two of OMKit's programs (FXC, FXK) go
+  through the firmware's start, status and stop and give the same bytes and answers as `emu/host/rawfx.mjs` does alone.
+
+The other jobs were only started on an almost empty record, which shows whether their program can run, not that it is
+right: 1, 11, 14, 15, 17 and 18 halt, 10 leaves its output unknown (s0 head `0x49`, as on E137), it is not known whether
+12 ends, and 16 is refused in the stream model. Jobs 0, 2 to 5, 7 and 9 were not run.
+
 ## OMKit's effects in RAW, off the camera
 
 [OMKit](https://github.com/necrostaz/omkit) (Apache-2.0) makes Bloom (glow) and Halation in a copy of a still's RAW,
@@ -71,7 +85,8 @@ a drawn night scene, a JPEG (`--jpeg`) or a RAW (`--raw`). One effect takes one 
 
 What stands in for the camera:
 
-- **The order of the stages** follows the phase in `fxraw.c` (D). The phase itself, its waits and its timing do not run.
+- **The order of the stages** follows the phase in `fxraw.c` (D). The phase itself, its waits and its timing do not run;
+  the way a program is started is checked apart, on E148 (above).
 - **M0's right edge**, the CPU's one step between two requests, is done here as `m0_edge` does it (D).
 - **H-RAWFX-BANDS**: a request over many rows or planes is cut into smaller requests over the worker threads. `--jobs 0`
   gives the engine the uncut requests; the result is the same.

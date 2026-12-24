@@ -10,7 +10,7 @@ export function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++
 
 export class OmkdRefused extends Error { constructor(why) { super(why); this.name = 'OmkdRefused'; } }
 
-// omkdImage(bytes) -> {name, program, words, param: {bytes, at}, constants, constAt, result: {bytes, at}, estUs}
+// omkdImage(bytes) -> {name, program, lines (its bytes), words, param: {bytes, at}, constants, constAt, result: {bytes, at}, estUs}
 export function omkdImage(b) {
   const no = (why) => { throw new OmkdRefused(why); };
   if (b.length < HEAD) no(`${b.length} bytes: shorter than the head`);
@@ -29,5 +29,5 @@ export function omkdImage(b) {
   if (cst.bytes && param.at < cst.at + cst.bytes && cst.at < param.at + param.bytes) no('its parameters and constants overlap');
   const est = w(0x1c), name = new TextDecoder().decode(b.subarray(0x28, 0x38)).replace(/\0.*$/s, '');
   return { name, words, param, constAt: cst.at, constants: b.slice(HEAD + LINE * words, HEAD + LINE * words + cst.bytes), result,
-    estUs: est === 0xffffffff ? null : est, program: Program.fromLines(b.subarray(HEAD, HEAD + LINE * words), words) };
+    estUs: est === 0xffffffff ? null : est, lines: b.slice(HEAD, HEAD + LINE * words), program: Program.fromLines(b.subarray(HEAD, HEAD + LINE * words), words) };
 }
