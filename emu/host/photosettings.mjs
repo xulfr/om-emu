@@ -8,6 +8,7 @@
 //     settings   {name: value}: the record's fields under the names the firmware prints them with ("mode_" left out)
 //     unwritten  [name...]: the fields TAKE's fill leaves as it finds them (a run on zeros and one on 0xff bytes
 //                differ there): not among settings
+//     later      [name...]: the fields a shot sets after the fill (LATER below): not among settings either
 //     request    {mode, format, flags}: the image library's picture-mode key, the format halfword before it and the
 //                effect flags word (0x text), or null
 //     steps      with steps: [address...], the job's work list as the library's planner leaves it, in the image's notation
@@ -24,8 +25,8 @@ import { photoFacts, STEP_ROW } from '../src/fw/photofacts.mjs';
 import { bytesHex, hexBytes, u16, u32 } from '../src/util/bytes.mjs';
 
 export class PhotoRefused extends Error { constructor(m) { super(m); this.name = 'PhotoRefused'; } }
-// the scratch: the record, the packet, the request, the create's status halfword
-const RECORD = 0, RECORD_LEN = 0xc000, PACKET = RECORD_LEN, PACKET_LEN = 0x200, REQUEST = PACKET + PACKET_LEN, STATUS = REQUEST + 0x100, SIZE = STATUS + 0x10;
+// the scratch: the record (E147's is 0x16738 bytes, 0x50433b27 and 0x50433b4c), a guard behind it, the packet, the request, the create's status halfword
+const RECORD = 0, RECORD_LEN = 0x18000, GUARD = RECORD_LEN, GUARD_LEN = 0x100, PACKET = GUARD + GUARD_LEN, PACKET_LEN = 0x200, REQUEST = PACKET + PACKET_LEN, STATUS = REQUEST + 0x100, SIZE = STATUS + 0x10;
 const STILL_MODE = 0x1001, NOTATION = 0x50000000, LIMIT = 1000000, STEPS_MAX = 256;
 const h8 = (v) => `0x${(v >>> 0).toString(16).padStart(8, '0')}`;
 const sc = (o) => `scratch+${o}`;
@@ -37,14 +38,18 @@ export function fieldValue(b, { off, size, signed }) {
   for (let i = size - 1; i >= 0; i--) v = v * 256 + b[off + i];
   return signed && v >= 2 ** (8 * size - 1) ? v - 2 ** (8 * size) : v;
 }
-// Two fills of the record, over zeros and over 0xff: {settings, unwritten}
+// The fields that hold another value in a real shot's record than its fill leaves there (X, E147, 2026-12-24: three
+// shots, at the creative dial's MONO, COLOR and ART; the other 51 fields were the same in each)
+export const LATER = ['mwb_kelvin', 'cwb_kelvin', 'digital_shift_focal_length'];
+// Two fills of the record, over zeros and over 0xff: {settings, unwritten, later}
 export function recordSettings(fields, zeros, ones) {
-  const settings = {}, unwritten = [];
+  const settings = {}, unwritten = [], later = [];
   for (const f of fields) {
     const name = f.name.replace(/^mode_/, ''), v = fieldValue(zeros, f);
-    if (v === fieldValue(ones, f)) settings[name] = v; else unwritten.push(name);
+    if (LATER.includes(name)) later.push(name);
+    else if (v === fieldValue(ones, f)) settings[name] = v; else unwritten.push(name);
   }
-  return { settings, unwritten };
+  return { settings, unwritten, later };
 }
 
 // b's non-zero bytes as the call op's mem entries at scratch+at (the scratch starts zeroed), gaps under 16 bytes kept
@@ -73,8 +78,12 @@ export function readPhoto({ image, base, make, call, read, steps = false }) {
   if (!facts.fill) throw new PhotoRefused(`the photo's settings are not read on this body: ${facts.why.fill}`);
   if (facts.fields.at(-1).off + 4 > RECORD_LEN) throw new PhotoRefused(`the record's fields run to +${facts.fields.at(-1).off}, past the ${RECORD_LEN} bytes kept for it`);
   const run = (q) => call({ scratch: SIZE, limit: LIMIT, ...q });
-  const fill = (mem) => hexBytes(run({ fn: at(facts.fill.entry), entry: at(facts.fill.from), frame: facts.fill.frame, regs: { a0: sc(RECORD) }, mem, read: [[sc(RECORD), RECORD_LEN]] }).reads[0].hex);
-  const record = fill([]), ones = fill(facts.fields.map((f) => [sc(RECORD + f.off), 'ff'.repeat(f.size)]));
+  const fill = (mem) => hexBytes(run({ fn: at(facts.fill.entry), entry: at(facts.fill.from), frame: facts.fill.frame, regs: { a0: sc(RECORD), d2: 2, d3: 0 },
+    mem: [...mem, [sc(GUARD), 'a5'.repeat(GUARD_LEN)]], read: [[sc(RECORD), RECORD_LEN + GUARD_LEN]] }).reads[0].hex);
+  // d2 and d3 are the getter's own arguments where the fill keeps them there (E143, E146, E147): the shot's id and, 0,
+  // the template copied by the CPU (0x50433b21) and not by the DMA path (0x50433b34), which waits for an interrupt
+  const filled = fill([]), record = filled.subarray(0, RECORD_LEN), ones = fill(facts.fields.map((f) => [sc(RECORD + f.off), 'ff'.repeat(f.size)]));
+  if (filled.subarray(GUARD).some((v) => v !== 0xa5)) throw new PhotoRefused(`the fill writes past the ${RECORD_LEN} bytes kept for the record`);
   const out = { ...recordSettings(facts.fields, record, ones), request: null, ...(steps ? { steps: null } : {}), why };
   if (!facts.make) { why.request = facts.why.make; if (steps) why.steps = facts.why.make; return out; }
   const m = facts.make, input = [...runsOf(record, RECORD), [sc(PACKET + m.record), `=${sc(RECORD)}`], [sc(PACKET + m.mode), hex16(STILL_MODE)]];

@@ -7,14 +7,16 @@
 //                         the running code's result reported; each part's refusal by its reason (a second fill, no
 //                         strings, no planner selector, no rec_jpeg_make_image, a create that refuses), never a value;
 //                         the tokens' grammar, expect:photo:'s verdicts on a report, and the mem entries' round trip
-//   photoSettingsSession  (firmware, OM_EMU_MODEL=E148, bin/test.mjs) the picture mode, the colour wheel's first step and
-//                         the monochrome grain set through the settings' setters, then photo:steps: the values, the
-//                         request's mode, a work list that ends in the planner's last step; the GUI's state and the frame
-//                         as before; and the same report a second time
+//   photoSettingsSession  (firmware, bin/test.mjs)
+//     E148  the picture mode picked in the Super Control Panel with the main dial, from Natural to the first art filter:
+//           the reported mode, the request's, a work list that ends in the planner's last step and is another for the
+//           filter; the same report twice, with the GUI's state, the lab time and the frame as before
+//     E147  the creative dial at MONO and ART: the mode, then a shot (S2), whose own record, filled by TAKE, holds every
+//           value photo reported before it; the control: the report of the other position differs from that record
 //   node emu/test/test_photosettings.mjs [--units | --session]
 import { createHash } from 'node:crypto';
 import { photoFacts, TONE_SETTING } from '../src/fw/photofacts.mjs';
-import { readPhoto, photoValue, runsOf, fieldValue, PhotoRefused } from '../host/photosettings.mjs';
+import { readPhoto, photoValue, runsOf, fieldValue, recordSettings, PhotoRefused } from '../host/photosettings.mjs';
 import { parseToken, expectFails, TokenError } from '../host/session.mjs';
 
 const tester = () => {
@@ -38,7 +40,7 @@ function build(base, ram, opts = {}) {
   put(F.NOP, ret()); put(F.ID, ret()); put(F.GATE, ret()); put(F.LAST, ret());
   put(F.READ, 0x80, opts.tone ?? 11, ret());                                             // mov 11,d0
   const fill = [(o) => call(o, F.ID), [0xfc, 0xcc, ...le(TONE_SETTING)], (o) => call(o, F.READ), [0xfa, 0x50, ...le(TONE_OFF, 2)],
-    [0x80, 0xfd], [0xfa, 0x50, ...le(FIELD0, 2)], ret(0xf0, 20)];                        // movbu d0,(TONE,a0); -3 in the first field
+    [0x80, 0xfd], [0xfa, 0x50, ...le(FIELD0, 2)], opts.long ? [0xfc, 0x50, ...le(0x18000)] : [], ret(0xf0, 20)];   // movbu d0,(TONE,a0); -3 in the first field
   walk(F.FILL, fill);
   if (opts.twoFills) walk(F.FILL2, fill);
   // rec_jpeg_make_image: seven calls, 32 the clear's size
@@ -126,6 +128,9 @@ export async function photoSettingsUnits() {
     for (const [x, re, r] of [['expect:photo:color_tone=12', /color_tone is 11, want 12/], ['expect:photo:field[0]!=-3', /field\[0\] is -3, want anything but -3/], ['expect:photo:field[1]=0', /have no field\[1\]/], ['expect:photo:constructor=0', /have no constructor/], ['expect:photo:request.mode=11', /no request.mode: no rec_jpeg/, m]]) ok(re.test(ex(x, r) ?? ''), `control ${x}: ${ex(x, r) ?? 'held'}`);
     ok(photoValue(a.r, 'request.flags') === 0x40 && photoValue(m, 'request.flags') === undefined, 'photoValue of a request word');
     // helpers
+    const lf = [{ name: 'mwb_kelvin', off: 0, size: 1, signed: false }, { name: 'mode_x', off: 1, size: 1, signed: false }];
+    ok(J(recordSettings(lf, Uint8Array.of(0, 5), Uint8Array.of(0, 5))) === J({ settings: { x: 5 }, unwritten: [], later: ['mwb_kelvin'] }), 'a field the shot sets after the fill is named, with no value');
+    no({ long: true }, /writes past the/, 'a fill that writes past the record');
     const x = new Uint8Array(100); x[3] = 1; x[10] = 2; x[60] = 3; x[99] = 4;
     const back = new Uint8Array(100);
     for (const [at, hex] of runsOf(x)) back.set(Buffer.from(hex, 'hex'), Number(at.slice(8)));
@@ -140,25 +145,46 @@ export async function photoSettingsSession() {
   const { openSession } = await import('../host/session.mjs');
   const { loadImage } = await import('../checks/lib/env.mjs');
   const { IMAGE_BASE, MODEL, fact } = await import('../src/fw/model.mjs');
-  if (MODEL !== 'E148') { ok(false, `the photo settings' session part is E148's, not ${MODEL}'s`); return t; }
   const s = await openSession({});
   const step = (x) => { const r = s.step(x); ok(r.ok, `${x}: ${r.error}`); return r; };
   const facts = photoFacts(loadImage(), IMAGE_BASE, fact('rec_file').jpeg.make_image - 0x50000000);
-  ok(J(facts.why) === '{}', `every part is read: ${J(facts.why)}`);
-  const last = `0x${(facts.job.last - IMAGE_BASE + 0x50000000).toString(16)}`;
-  step('wait:1500');
-  const before = s.records.at(-1);
-  for (const [tone, more] of [[11, []], [12, []], [1, []]]) {
-    step(`SET:${TONE_SETTING}=${tone}`);
-    more.forEach(step);
-    const now = step('wait:50'), r = step('photo:steps');
-    ok(r.photo?.settings.color_tone === tone && r.photo?.request?.mode === tone, `picture mode ${tone}: ${J(r.photo?.settings.color_tone)} ${J(r.photo?.request)}`);
-    ok(r.photo?.steps?.at(-1) === last, `picture mode ${tone}: the work list ends in ${last}: ${J(r.photo?.steps)} ${J(r.photo?.why)}`);
-    ok(J(step('photo:steps').photo) === J(r.photo), `picture mode ${tone}: the same report again`);
-    step(`expect:photo:color_tone=${tone}`);
-    const after = s.records.at(-1);
-    ok(after.gui === now.gui && after.lab_ns === now.lab_ns && after.gui === before.gui, `the GUI's state and the lab time as before: ${after.gui} ${after.lab_ns}`);
-  }
+  const note = (o) => `0x${(o + 0x50000000).toString(16)}`;
+  const parts = {
+    E148() {
+      ok(J(facts.why) === '{}', `every part is read: ${J(facts.why)}`);
+      const last = note(facts.job.last - IMAGE_BASE), lists = new Map();
+      step('wait:1500'); step('ok');
+      for (const tone of [2, 3, 4, 5, 2, 8, 10, 9, 100]) {             // the panel's picture modes in the dial's order (X)
+        const now = lists.size ? step('main_dial:+1') : s.records.at(-1), r = step('photo:steps'), p = r.photo;
+        ok(p?.settings.color_tone === tone && p?.request?.mode === tone && p?.steps?.at(-1) === last, `picture mode ${tone}: ${J(p?.settings.color_tone)} ${J(p?.request)} ${J(p?.steps)} ${J(p?.why)}`);
+        ok(r.gui === now.gui && r.lab_ns === now.lab_ns && r.frame === now.frame, `picture mode ${tone}: the session as before: ${r.gui} ${r.lab_ns} ${r.frame}`);
+        lists.set(tone, J(p?.steps));
+      }
+      ok(J(step('photo:steps').photo?.steps) === lists.get(100) && lists.get(100) !== lists.get(2), `the art filter's steps, the same again, are not Natural's: ${lists.get(100)}`);
+      step('expect:photo:color_tone=100'); step('expect:photo:request.mode!=2');
+    },
+    E147() {
+      ok(facts.fill !== null, `the fill is read: ${J(facts.why)}`);
+      const reports = [];
+      step('wait:1500');
+      for (const [position, tone] of [[0, 12], [3, 100]]) {
+        step(`switch:creative_dial=${position}`); step('s1');
+        const p = step('photo').photo;
+        ok(p?.settings.color_tone === tone, `creative dial ${position}: picture mode ${p?.settings.color_tone}, want ${tone}`);
+        reports.push(p);
+      }
+      // the shot at ART: the fill's getter returns the shot's record in a0
+      step(`trace:${note(facts.fill.from)}`);
+      const hits = ['s2:down', 'wait:300', 's2:up', 'wait:4000'].flatMap((x) => step(x).hits ?? []);
+      ok(hits.length === 1, `the shot fills one record: ${hits.length}`);
+      if (!hits.length) return;
+      const b = Buffer.from(step(`read:${hits[0].regs.a0}:${facts.fields.at(-1).off + 4}`).hex, 'hex');
+      const differ = (p) => facts.fields.filter((f) => { const n = f.name.replace(/^mode_/, ''); return n in p.settings && fieldValue(b, f) !== p.settings[n]; }).map((f) => f.name);
+      ok(differ(reports[1]).length === 0 && Object.keys(reports[1].settings).length >= 50, `the shot's record holds what photo reported: ${differ(reports[1]).join(' ') || 'all'} (${Object.keys(reports[1].settings).length} settings)`);
+      ok(differ(reports[0]).includes('mode_color_tone'), `control: MONO's report is not this shot's: ${differ(reports[0]).join(' ')}`);
+    },
+  };
+  if (parts[MODEL]) parts[MODEL](); else ok(false, `test_photosettings: no session part for ${MODEL}`);
   s.close();
   return t;
 }

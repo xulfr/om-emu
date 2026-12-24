@@ -11,8 +11,9 @@
 //   mode_color_tone. A name at two offsets is a contradiction and refuses the part
 // - fill: TAKE's fill of the shot's record (0x602c8139, frame [0xf0, 20]), the one function that reads the picture mode's
 //   setting 38017, stores it at mode_color_tone's offset and opens with a call, the record's getter by the shot's id
-//   (0x602bc593): run from the instruction after that call with a0 a record of the caller's, it needs no shot. The play
-//   module's fill for its RAW development (0x614d06ee) reads the same setting and does not open so
+//   (0x602bc593; E143, E146 and E147 keep its two arguments in d2 and d3 first): run from the instruction after that
+//   call with a0 a record of the caller's, it needs no shot. The play module's fill for its RAW development
+//   (0x614d06ee) reads the same setting and does not open so
 // - make: rec_jpeg_make_image's calls in order (fact rec_file jpeg.make_image, 0x60424ebb): the trace, the clear of the
 //   request (d1 its size, 32), rec_ImgPro_CreateParam (a0 the packet, a1 the request, 0x6041e8dc), the library's create
 //   (d0 0, a0 the request, a1 a status halfword; answers the job in d0, 0x60389587), ..., and last the release.
@@ -106,11 +107,17 @@ export function photoFill(b, base, fields) {
   const near = reads.filter((o) => { for (let k = o; k < o + 48; k++) if (u16(b, k) === tone) return true; return false; });
   for (const at of near) {
     for (const [e, frame] of entries(b, at - FN_SPAN, at)) {
-      const c = callAt(b, e);
-      if (c === null) continue;                                   // opens with the record's getter
+      // opens with the record's getter, after at most two moves that keep its arguments: mov An,Dm (f1 d.) or mov Dm,Dn
+      let open = e;
+      for (let k = 0; k < 2; k++) {
+        if (b[open] === 0xf1 && (b[open + 1] & 0xf0) === 0xd0) open += 2;
+        else if ((b[open] & 0xf0) === 0x80 && (b[open] >> 2 & 3) !== (b[open] & 3)) open++;
+      }
+      const c = callAt(b, open);
+      if (c === null) continue;
       let p = e;
       while (p < at && !isRet(b, p)) p += stepLen(b, p);
-      if (p === at) found.push({ entry: e, from: e + c.len, frame });
+      if (p === at) found.push({ entry: e, from: open + c.len, frame });
     }
   }
   if (found.length !== 1) return { why: `${found.length} functions open with a call and store setting ${TONE_SETTING} at +${tone}, want one` };
