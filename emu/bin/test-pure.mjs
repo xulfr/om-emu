@@ -27,6 +27,7 @@
 // unit 11's register file (test_imgpro11.mjs imgpro11Units, S-IMGPRO11),
 // the image engine's emulator on the words fenykl's own Python ran (test_fenykl.mjs fenyklWordUnits),
 // the software OpenVG context (test_openvg.mjs openvgUnits) and the C3D drawing's library over it (test_c3dvg.mjs c3dvgUnits, S-C3DVG),
+// OMKit's effects in RAW, the parts that need no OMKit (test_rawfx.mjs rawfxUnits),
 // unit 12's register file and the pipeline block's still mode (test_imgpro11.mjs stillUnits, S-IMGPRO12, S-PIPESTILL),
 // the lab's baseline JPEG decoder and the pipeline block's register file (test_imgpipe.mjs jpegUnits, imgpipeUnits,
 // S-IMGPIPE), the IMG edge guard's frames over a decode (decodedFitUnits),
@@ -131,6 +132,7 @@ import { imgpro11Units, stillUnits } from '../test/test_imgpro11.mjs';
 import { fenyklWordUnits } from '../test/test_fenykl.mjs';
 import { openvgUnits } from '../test/test_openvg.mjs';
 import { c3dvgUnits } from '../test/test_c3dvg.mjs';
+import { rawfxUnits } from '../test/test_rawfx.mjs';
 import { jpegUnits, imgpipeUnits, decodedFitUnits } from '../test/test_imgpipe.mjs';
 import { modpostUnits } from '../test/test_modpost.mjs';
 import { takeReadyUnits } from '../test/test_take_ready.mjs';
@@ -305,6 +307,7 @@ report('unit 11\'s register file: the start pair, the end and its IRQ, refusals 
 report('the image engine\'s emulator (src/dev/fenykl/) on fenykl\'s recorded words: notes and states as the Python\'s', fenyklWordUnits());
 report('the software OpenVG context against the specification\'s shapes (src/dev/openvg.mjs, A-OVG)', openvgUnits());
 report('the C3D drawing\'s library: the rule that finds its entries, their arguments, a frame\'s bytes and buffers (S-C3DVG)', c3dvgUnits());
+report('OMKit\'s effects in RAW: the program images\' reader, the memory, the bands, the RAW\'s packing (host/rawfx.mjs)', rawfxUnits());
 report('unit 12\'s register file and the pipeline block\'s still mode: storage, the still\'s go kept, refusals (S-IMGPRO12, S-PIPESTILL)', stillUnits());
 report('the lab\'s baseline JPEG decoder against the independent one (src/lab/jpeg.mjs, refs/jpeg.mjs)', jpegUnits());
 report('the pipeline block\'s and the JPEG codec\'s register file: a decode, its bytes and end, refusals (S-IMGPIPE)', imgpipeUnits());

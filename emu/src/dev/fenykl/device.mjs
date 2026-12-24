@@ -117,6 +117,9 @@ export class EngineSlots {
         const last = spans.at(-1); if (last && last[1] === la) last[1] = la + (j - i); else spans.push([la, la + (j - i)]); i = j;
       }
     }
+    // the local memory as the job left it, where it is known (the CPU reads a job's results there)
+    const local = boot.local.bytes;
+    for (let i = 0; i < WINDOW; i++) if (local.known[i]) sl.window[i] = local.data[i];
     rec.wrote = wrote; if (unknown) { rec.unknownBytes = unknown; rec.unknownSpans = uspans.slice(0, 16).map(([a, b]) => `0x${(a >>> 0).toString(16)}+${b - a}`); }
     rec.spans = spans.slice(0, 16).map(([a, b]) => `0x${(a >>> 0).toString(16)}+${b - a}`);
     rec.ms = +(performance.now() - t0).toFixed(1);
