@@ -41,6 +41,7 @@ export async function standinsUnits() {
   const { SCPUM4_LABELS } = await import('../src/lab/scpum4.mjs');
   const { sioDeviceLabels } = await import('../src/lab/sio.mjs');
   const { recStandIns, REC_STAND_INS } = await import('../src/lab/rec.mjs');
+  const { C3D_NATIVE_LABELS } = await import('../src/lab/c3dtasks.mjs');
   const { MODELS } = await import('../src/fw/models.mjs');
 
   // stand_ins_in_use()'s source: its label literals, and the other forms it pushes labels in
@@ -56,12 +57,12 @@ export async function standinsUnits() {
   const spreads = [...without.matchAll(/\.\.\.\(?([A-Za-z_][\w.?]*(?:\([^)]*\))?)/g)].map((m) => m[1]).filter((x) => !x.startsWith('this.camapp_') && !/^(?:mdet|stb|vsc|imgpro|ems1|media)\b/.test(x) && x !== 'a.touch');
   const other = [...new Set([...spreads.filter((x) => /STAND_INS|labels|recStandIns/.test(x)), ...[...without.matchAll(/used\.push\(([a-z]\w*)\)/g)].map((m) => `push(${m[1]})`),
     ...[...without.matchAll(/\b(CPU1_STAND_INS|CPU2_STAND_INS|CPU3_STAND_INS|PLAY_NATIVE_STAND_INS|recStandIns)\b/g)].map((m) => m[1])])].sort();
-  const KNOWN = ['CPU1_STAND_INS', 'CPU2_STAND_INS', 'CPU3_STAND_INS', 'PLAY_NATIVE_STAND_INS', 'push(name)', 'recStandIns', 'this.session.lab.scpu_dev.labels', 'this.session.sio.labels'];
+  const KNOWN = ['CPU1_STAND_INS', 'CPU2_STAND_INS', 'CPU3_STAND_INS', 'PLAY_NATIVE_STAND_INS', 'push(name)', 'recStandIns', 'this.session.c3d_tasks.labels', 'this.session.lab.scpu_dev.labels', 'this.session.sio.labels'];
   ok(JSON.stringify(other) === JSON.stringify(KNOWN), `stand_ins_in_use takes labels from the sources this test reads: ${JSON.stringify(other)}, read ${JSON.stringify(KNOWN)}`);
   ok((without.match(/MODEL_INFO\.(return_stubs|call_skips)/g) ?? []).join() === 'MODEL_INFO.return_stubs,MODEL_INFO.call_skips', 'the two loops over the model\'s own stand-ins');
   // those sources, each from its own table
   const elsewhere = { 'CPU 1': CPU1_STAND_INS, 'CPU 2': CPU2_STAND_INS, 'CPU 3': CPU3_STAND_INS, 'the play module': PLAY_NATIVE_STAND_INS, 'the sub-CPU\'s model': SCPUDEV_LABELS, 'the SCPU\'s firmware': SCPUM4_LABELS, 'PER_SIO\'s devices': sioDeviceLabels(),
-    'the recorder': REC_STAND_INS };
+    'the recorder': REC_STAND_INS, 'the C3D drawing\'s native tasks': C3D_NATIVE_LABELS };
   for (const [what, list] of Object.entries(elsewhere)) {
     ok(list.length > 0 && list.every((x) => LABEL.test(x)), `${what}: ${list.join(' ')}`);
     for (const x of list) labels.add(x);
