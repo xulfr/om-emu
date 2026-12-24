@@ -108,6 +108,7 @@ A byte the model cannot work out stays marked as unknown, and `rawfx.mjs` refuse
 | FXO | adds taps at (y + dy, x ± d) | exact; see below for a largest d of 0 |
 | FXU | adds a 4x bilinear enlargement times a gain | within 2 |
 | FXM | copy = RAW + the enlargement of (M - M0) / 4 | exact; see below for M below M0 |
+| FXN | Caduceus's twin of FXM (`tools/mixdark.py`): copy = RAW - the same enlargement | exact, to 0 at least |
 
 FXC, FXD and FXP run in the whole chain, and the test does not hold them against a formula.
 
@@ -115,8 +116,29 @@ Two results matter to code that uses these programs:
 
 - **FXO with a largest d of 0 puts its taps on columns x - 1 and x + 1, not on x.** Its loop over d (words 223 to 263)
   tests its count at the end, so it runs once for both sides whatever the count. fenykl's own Python gives the same.
-  `omk_fxsx.h` asks for this in Star Light's vertical rays, which come out as two lines 32 pixels apart. A zero tap at
-  d = 1 before the column's taps gives the one line.
+  The first `omk_fxsx.h` asked for this in Star Light's vertical rays, which came out as two lines 32 pixels apart. A
+  zero tap at d = 1 before the column's taps gives the one line, and Caduceus's patch 0056 does that.
 - **FXM never makes a pixel darker.** It takes M - M0 with an unsigned subtraction that stops at 0 (S0 head `0x3e`,
-  `sub_us`, measured by fenykl), so a cell where M is below M0 adds nothing. Clarity in `omk_fxsx.h` relies on such
-  cells to darken: at +5 the night scene has brighter pixels and none darker.
+  `sub_us`, measured by fenykl), so a cell where M is below M0 adds nothing. Clarity needs both directions: since patch
+  0056 a second pass runs FXN over the copy, with M and M0 the other way round. `plan.c` plans it when the tree has FXN.
+
+### Whole effects on a short still
+
+`emu/test/test_rawfx.mjs --effects` (`$OM_OMKIT`) runs five effects on a still of the full width and 524 rows, with
+lights at known places, and measures the change in the RAW. It takes about half a minute. `shortPlan` changes only the
+words that count rows; its result was the full still's, byte for byte, for Star Light, clarity and halation together
+(X, 2026-12-24; the scene is even below the cut).
+
+| Effect | What the test holds |
+|---|---|
+| Star Light 3 | each of six rays, from a white and from a warm light: one line, its middle within 6 px of the light's, at most 16 px wider than the light, falling evenly, gone 232 px out, its colour the light's within 0.04 of the sum; a light below the threshold has none |
+| Clarity 5 and -5 | a bright and a dark patch move apart, or together; the grey beside each moves the other way; an even grey stays; no rim round a lamp over 5 % of the grey |
+| Glow 3 | nothing darker, falls away from the light, round, neutral within 15 % |
+| Halation 3 | the same shape, red above green above blue, redder further out |
+
+On a tree from before patch 0056 the test fails on the doubled ray, on the rays' colours and on clarity's missing
+darkening, as it should.
+
+**What this does not prove.** The limits are the look the tree's headers describe, on the emulator. No camera's picture
+has been compared, and the instruction rules were measured on another body, not on the OM-5 Mark II. The smallest camera
+check is one tripod scene with a lamp and a grey card, shot as RAW + JPEG with the effect off, off again and on.

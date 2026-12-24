@@ -20,11 +20,12 @@ export function unpackRow(b, at, px) {
   }
 }
 
-// light(u, v, out): linear light at u, v (0..1 over the area) into out[0..2], 1 the white of a neutral subject
-export function rawOf(light, { wb = [256, 220] } = {}) {
-  const raw = new Uint8Array(RAW.pitch * RAW.rows), px = new Uint16Array(RAW.width), c = [0, 0, 0], range = RAW.white - BLACK;
+// light(u, v, out): linear light at u, v (0..1 over the area) into out[0..2], 1 the white of a neutral subject. rows: the
+// RAW's first rows alone (host/rawfx.mjs shortPlan)
+export function rawOf(light, { wb = [256, 220], rows = RAW.rows } = {}) {
+  const raw = new Uint8Array(RAW.pitch * rows), px = new Uint16Array(RAW.width), c = [0, 0, 0], range = RAW.white - BLACK;
   const gain = [128 / wb[0], 1, 128 / wb[1]];
-  for (let y = 0; y < RAW.rows; y++) {
+  for (let y = 0; y < rows; y++) {
     for (let x = 0; x < RAW.width; x++) {
       const k = (y & 1) + (x & 1);
       light((x - RAW.x) / RAW.w, (y - RAW.y) / RAW.h, c);

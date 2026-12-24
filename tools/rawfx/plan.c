@@ -53,7 +53,7 @@ static void check(const char *what, int rc)
 #ifdef RAWFX_EXTRA
 static void extra(const char *stage, const fxsx_reqs *q)
 {
-    static const char *const name[3] = {"FXD", "FXG", "FXU"};
+    static const char *const name[4] = {"FXD", "FXG", "FXU", "FXP"};
     u32 i, b[FXSX_FXO_WORDS];
 
     for (i = 0; i < q->n; i++)
@@ -213,5 +213,22 @@ int main(int argc, char **argv)
         w[10] = shot.white;
         req("mix", "FXM", n, w, FXM_PAR / 4u);
     }
+#ifdef FXN_FILE
+    if (clarity)                            /* st_dark: the copy less the enlarged M0 - M, in place */
+        for (i = 0; (n = fxr_band(cells, FXM_LINES, i, &first)); i++) {
+            y = g.y + first * FX_CELL;
+            w[0] = w[1] = base + p.copy + y * g.pitch;
+            w[2] = g.pitch;
+            w[3] = m;
+            w[4] = base + p.m0;
+            w[5] = row;
+            w[6] = p.plane_bytes;
+            w[7] = first;
+            w[8] = cells;
+            w[9] = n - 1u;
+            w[10] = shot.white;
+            req("dark", "FXN", n, w, FXM_PAR / 4u);
+        }
+#endif
     return 0;
 }

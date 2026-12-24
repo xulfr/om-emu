@@ -635,14 +635,15 @@ if (take("the image engine's emulator, E137's and E148's jobs")) {
   }
 }
 // OMKit's effects in RAW on the image engine's emulator (host/rawfx.mjs), no firmware: the parts, and with an OMKit
-// checkout in $OM_OMKIT its programs against their formulas
+// checkout in $OM_OMKIT its programs against their formulas and whole effects on a short still
 if (take("OMKit's effects in RAW")) {
-  const { rawfxUnits, programUnits } = await import('../test/test_rawfx.mjs');
-  const u = rawfxUnits(), p = process.env.OM_OMKIT ? programUnits(process.env.OM_OMKIT) : null;
-  console.log(`OMKit's effects in RAW: units ${u.checks - u.bad.length}/${u.checks}; its programs ${p ? `${p.checks - p.bad.length}/${p.checks}` : 'NOT RUN'}`);
-  [...u.bad, ...(p?.bad ?? [])].forEach((x) => console.log('  ', x));
-  bad += u.bad.length + (p?.bad.length ?? 0);
-  if (!p) notRun("OMKit's programs against their formulas", 'no OMKit checkout: set OM_OMKIT (BLOBS.md)');
+  const { rawfxUnits, programUnits, effectUnits } = await import('../test/test_rawfx.mjs');
+  const omkit = process.env.OM_OMKIT, u = rawfxUnits(), p = omkit ? programUnits(omkit) : null, e = omkit ? await effectUnits(omkit) : null;
+  console.log(`OMKit's effects in RAW: units ${u.checks - u.bad.length}/${u.checks}; its programs ${p ? `${p.checks - p.bad.length}/${p.checks}` : 'NOT RUN'}; whole effects ${e ? `${e.checks - e.bad.length}/${e.checks}` : 'NOT RUN'}`);
+  [...u.bad, ...(p?.bad ?? []), ...(e?.bad ?? [])].forEach((x) => console.log('  ', x));
+  bad += u.bad.length + (p?.bad.length ?? 0) + (e?.bad.length ?? 0);
+  if (!p) notRun("OMKit's programs against their formulas, and whole effects", 'no OMKit checkout: set OM_OMKIT (BLOBS.md)');
+  else if (e.skipped.length) notRun(`the effects ${e.skipped.join(', ')}`, 'this OMKit tree does not have them (omk_fxsx.h, Caduceus)');
 }
 // the pipeline block's and the JPEG codec's model (S-IMGPIPE) on a bare machine and the lab's baseline JPEG decoder
 // against the independent one; the firmware's driver on the model runs in playDecodeSession above

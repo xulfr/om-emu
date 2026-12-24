@@ -26,7 +26,7 @@ import { omkdImage } from '../src/fw/omkd.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname), PLAN_C = path.resolve(HERE, '../../tools/rawfx/plan.c');
 const RAW_AT = 0xa1000000, LEASE_AT = 0xa4000000, STEPS = 20000000, BAND = 24;
 export const RAW = { pitch: 8384, width: 5240, rows: 3912, x: 12, y: 12, w: 5184, h: 3888, white: 4095 };
-export const PROGRAMS = ['FXC', 'FXK', 'FXM', 'FXD', 'FXG', 'FXU', 'FXP', 'FXO'];
+export const PROGRAMS = ['FXC', 'FXK', 'FXM', 'FXD', 'FXG', 'FXU', 'FXP', 'FXO', 'FXN'];
 
 export class RawFxError extends Error { constructor(why) { super(why); this.name = 'RawFxError'; } }
 
@@ -58,6 +58,38 @@ export function readPlan(text) {
   const g = plan.geom;
   if (!g || g[0] !== RAW.pitch || g[2] !== RAW.rows) throw new RawFxError(`the plan's geometry ${g}: not the RAW's`);
   return plan;
+}
+
+// shortPlan(plan, d): the same requests for a still of the camera's width and fewer rows, d rows of the grid D (16 pixels
+// each; a multiple of 16, so that the grids of 4 and 16 rows of D divide): each program is told its rows, and only those
+// words change (omk_fxbh.h, omk_fxsx.h, fxraw.c st_*). The still's last row is then its lower edge, where the gaussians
+// take the last row again as they do at the camera's own edge. For tests: a 20 MP still takes minutes.
+const GRID = { 2624: 4, 768: 1, 192: 1 / 4, 64: 1 / 16 };       // a plane's pitch -> its rows a row of D
+export function shortPlan(plan, d) {
+  if (!Number.isInteger(d) || d < 16 || d > 240 || d % 16) throw new RawFxError(`a still of ${d} rows of D: a multiple of 16, 16..240`);
+  const rowsOf = (pitch) => { if (!GRID[pitch]) throw new RawFxError(`a plane of pitch ${pitch}: not one of the grids'`); return GRID[pitch] * d; };
+  const cells = 4 * d, copyRow = (n) => (n === 244 ? d + 1 : n === 243 ? d : null), steps = [];
+  for (const s of plan.steps) {
+    if (s.edge) { steps.push({ ...s, rows: cells }); continue; }
+    const w = s.words.slice();
+    let rows = s.rows;
+    if (s.prog === 'FXC') { if (steps.some((x) => x.prog === 'FXC')) continue; }          // the rows above the area; not those below
+    else if (s.prog === 'FXK' || s.prog === 'FXM' || s.prog === 'FXN') {
+      if (steps.some((x) => x.prog === s.prog)) continue;                               // the first band holds them all
+      if (rows < cells) throw new RawFxError(`${s.prog}: a band of ${rows} rows, ${cells} asked`);
+      rows = cells; w[s.prog === 'FXK' ? 4 : 9] = cells - 1;
+      if (s.prog !== 'FXK') w[8] = cells;
+    } else if (s.prog === 'FXD') { const out = rowsOf(w[10]); w[5] = (out - 1) * 4 * w[4]; w[11] = w[10] === 768 ? out + 1 : out; }
+    else if (s.prog === 'FXG') w[5] = rowsOf(w[4]);
+    else if (s.prog === 'FXU') { w[5] = rowsOf(w[2]); w[3] = (w[5] - 1) * w[2]; }
+    else if (s.prog === 'FXP' || s.prog === 'FXO') {
+      const at = s.prog === 'FXP' ? 1 : 2, n = copyRow(w[at]);
+      if (n === null) throw new RawFxError(`${s.prog}: ${w[at]} rows, not D's`);
+      w[at] = n;
+    } else throw new RawFxError(`${s.prog}: its rows are not known here`);
+    steps.push({ ...s, rows, words: w.map((x) => x >>> 0) });
+  }
+  return { ...plan, steps, rows: RAW.y + 16 * d };
 }
 
 // ---- Memory: the still's part of the camera's DRAM, and which of its bytes are not known ----
@@ -139,7 +171,7 @@ export function bands({ prog, words, rows }, per) {
   if (per && prog === 'FXU' && words[0] > 1) {
     return Array.from({ length: words[0] }, (_, i) => [[1, ...words.slice(1, 12), ...words.slice(12 + 4 * i, 16 + 4 * i), ...new Array(12).fill(0), words[28]], rows]);
   }
-  const row = { FXC: 1, FXK: 4, FXM: 4 }[prog], step = per * (prog === 'FXC' ? 4 : 1), out = [];
+  const row = { FXC: 1, FXK: 4, FXM: 4, FXN: 4 }[prog], step = per * (prog === 'FXC' ? 4 : 1), out = [];
   if (!row || !per || rows <= step) return [[words, rows]];
   for (let a = 0; a < rows; a += step) {
     const n = Math.min(step, rows - a), w = words.slice();
@@ -151,7 +183,7 @@ export function bands({ prog, words, rows }, per) {
   return out;
 }
 // what fxraw.c's run_req asks of an answer: the halt, the program's magic, and its rows where the request has them
-const MAGIC = { FXC: 0x46584301, FXK: 0x46584b01, FXM: 0x46584d01, FXD: 0x46584401, FXG: 0x46584701, FXU: 0x46585501, FXP: 0x46585001, FXO: 0x46584f01 };
+const MAGIC = { FXC: 0x46584301, FXK: 0x46584b01, FXM: 0x46584d01, FXD: 0x46584401, FXG: 0x46584701, FXU: 0x46585501, FXP: 0x46585001, FXO: 0x46584f01, FXN: 0x46584d01 };
 function answer(prog, r, rows) {
   if (r.stop !== 'halt') return `stopped: ${r.stop}`;
   if (r.lapses.length) return `not covered by the model: ${r.lapses[0]}`;
@@ -169,7 +201,8 @@ function edge(mem, { at, stride, pitch, rows }) {
 }
 
 export async function runPlan(plan, raw, { omkit, jobs = Math.max(1, os.availableParallelism() - 1), log = () => {} }) {
-  if (raw.length !== RAW.pitch * RAW.rows) throw new RawFxError(`a RAW of ${raw.length} bytes, not ${RAW.pitch * RAW.rows} (${RAW.width} pixels a row, ${RAW.rows} rows, 10 pixels to 16 bytes)`);
+  const height = plan.rows ?? RAW.rows;            // (shortPlan)
+  if (raw.length !== RAW.pitch * height) throw new RawFxError(`a RAW of ${raw.length} bytes, not ${RAW.pitch * height} (${RAW.width} pixels a row, ${height} rows, 10 pixels to 16 bytes)`);
   const images = programsOf(omkit), lease = plan.areas.lease;
   for (const s of plan.steps) if (s.prog && !images[s.prog]) throw new RawFxError(`${s.prog}.DSP is not in ${omkit}/resources/dsp`);
   const mem = new Memory([[RAW_AT, raw.length], [lease.at, lease.bytes]]);
@@ -188,7 +221,8 @@ export async function runPlan(plan, raw, { omkit, jobs = Math.max(1, os.availabl
       log(`${q.stage} ${q.prog}: ${q.steps} words run, ${q.wrote} bytes written${q.unknown ? `, ${q.unknown} not known` : ''}, ${q.ms} ms`);
     }
   } finally { await pool?.close(); }
-  const { at, bytes } = plan.areas.copy;
+  const { at } = plan.areas.copy, bytes = RAW.pitch * height;
+  if (bytes > plan.areas.copy.bytes) throw new RawFxError(`the copy holds ${plan.areas.copy.bytes} bytes, not ${bytes}`);
   return { copy: Uint8Array.from(mem.data(at, bytes)), unknown: mem.unknown(at, bytes).reduce((a, x) => a + x, 0), requests, mem };
 }
 

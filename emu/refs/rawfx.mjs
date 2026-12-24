@@ -48,10 +48,14 @@ export function enlarge({ data, pitch }, rows, cols, target, y, x, gain, shift) 
   return Math.min(65535, target + (v * gain) / (64 * 2 ** shift));
 }
 
-// FXM: pixel (y, x) of the area -> RAW + the bilinear enlargement of (M - M0) / 4, to white at most. A cell where M is
-// below M0 counts 0 (the program's subtraction is unsigned and stops at 0): the mix makes a pixel brighter, never darker
-export function mix(raw, m, m0, y, x, white) {
+// The bilinear enlargement of (M - M0) / 4 at pixel (y, x) of the area. A cell where M is below M0 counts 0 (the
+// programs' subtraction is unsigned and stops at 0)
+function lift(m, m0, y, x) {
   const cy = y >> 2, cx = x >> 2, ny = cy + (y & 2 ? 1 : -1), nx = cx + (x & 2 ? 1 : -1);
   const at = (r, c) => even(Math.max(0, m(r, c) - m0(r, c)), 4), down = (c) => even(3 * at(cy, c) + at(ny, c), 4);
-  return Math.min(white, raw + even(3 * down(cx) + down(nx), 4));
+  return even(3 * down(cx) + down(nx), 4);
 }
+// FXM: RAW + the enlargement, to white at most: it makes a pixel brighter, never darker
+export const mix = (raw, m, m0, y, x, white) => Math.min(white, raw + lift(m, m0, y, x));
+// FXN (Caduceus's core, tools/mixdark.py): FXM with its last addition a subtraction, to 0 at least
+export const darken = (raw, m, m0, y, x) => Math.max(0, raw - lift(m, m0, y, x));
