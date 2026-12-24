@@ -96,6 +96,13 @@ async function body() {
           const r = await read('bin', op, at);
           ok(r.ok && r.got === hex(nand.read(at, 512)) && r.used, `S-UPDNAND: operation 0x${op.toString(16)} at ${h8(at)}: ${r.error.slice(0, 200)} ${r.got?.slice(0, 32)}`);
         }
+        // the read OMKit's debug and effects cores make: the firmware's own flash read (d0 length, d1 1, a0 flash, a1
+        // memory, D: 0x60179b28) of the image engine's job 13 program, element 13 of the update block's program table
+        const s = await openSession({ nand: 'bin' }), JOB13 = 0x44464400, LEN = 1536;
+        const table = nand.read(0x44300020 + 13 * 16, 8), at13 = Buffer.from(table).readUInt32LE(0);
+        const r13 = s.step(`call:0x60179b28:space=runtime,frame=0xf0/24,d0=${LEN},d1=1,a0=${h8(JOB13)},a1=${h8(AT)}`), got13 = r13.ok ? s.step(`read:${h8(AT)}:${LEN}`).hex : null;
+        s.close();
+        ok(at13 === JOB13 && r13.ok && got13 === hex(nand.read(JOB13, LEN)) && !/^(00|ff)*$/.test(got13), `S-UPDNAND: the firmware's flash read of job 13's program (the table's ${h8(at13)}): ${r13.error?.slice(0, 200)} ${got13?.slice(0, 32)}`);
         for (const [n, op, flash, what] of [['bin', 0, at, 'a write'], ['bin', 0x101, past, 'a read past the blocks'], ['extract', 0x101, at, "a read without nand 'bin'"]]) {
           const r = await read(n, op, flash);
           ok(!r.ok && /S-FSNAND: NAND access/.test(r.error) && !r.used, `S-UPDNAND, control, ${what}: refused: ${r.error.slice(0, 200)}`);
