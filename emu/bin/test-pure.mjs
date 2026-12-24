@@ -94,6 +94,7 @@
 // The interrupt routes of the IRQs several cores attach, their lookup and the INTC-call rule on hand-written bytes
 // (test_irqroute.mjs irqRouteUnits).
 // The CPU's strictness faults as named assumptions in both modes (test_cpufaults.mjs cpuFaultUnits).
+// The strict mode's risky operations on a synthetic block (test_strict_ops.mjs strictOpsUnits).
 // The gate of src/fw/ports.mjs: an E143 address of src/ the port has not seen on a body, by name (test_portgate.mjs
 // portGateUnits).
 //   node emu/bin/test-pure.mjs [--facts | --no-facts]
@@ -214,6 +215,7 @@ import { debugCpu2Units } from '../test/test_debug_cpu2.mjs';
 import { coreInspectUnits } from '../test/test_coreinspect.mjs';
 import { webArgsUnits } from '../test/test_web_args.mjs';
 import { irqRouteUnits } from '../test/test_irqroute.mjs';
+import { strictOpsUnits } from '../test/test_strict_ops.mjs';
 
 let runFacts = false;
 for (const arg of process.argv.slice(2)) {
@@ -374,6 +376,7 @@ report('resource-block (0101) patch extraction, diff and summary (src/fw/respatc
 report('live debug API cpu2 inspection op (src/debug/live.mjs)', debugCpu2Units());
 report('the native cores in the debug API: the core op, probes that name a core (src/debug/, src/core/cores.mjs)', await coreInspectUnits());
 report('browser player cpu2 / camapp / play_native URL args and session text (web/args.mjs, web/ui.mjs)', webArgsUnits());
+report('the strict mode\'s risky operations: long interrupt holds, code over a cache line, range invalidates, kind tables (src/lab/strict.mjs)', await strictOpsUnits());
 report('interrupt routes of the shared IRQs (src/fw/irqroute.mjs)', irqRouteUnits());
 if (runFacts) {
   const fa = factsTests();

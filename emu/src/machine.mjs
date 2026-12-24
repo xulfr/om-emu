@@ -6,7 +6,7 @@ import { BOARD, boardKnows } from './fw/board.mjs';
 import { IMAGE_BASE } from './fw/model.mjs';
 import * as mem from './core/mem.mjs';
 import { Fault, Unported, K_RAM, K_ROM, K_ROMD, K_MMIO, BUS, addRegion, allocWindow } from './core/mem.mjs';
-import { R, S, PC, PSW, MDR, UNDEF, HAZ, HI, UC, UD, UV, resetCpu, execInterrupt, getRegs, setRegs, limitFault, trapLines, admits, setExecTrace, setCoverage, setFetchGuard } from './core/cpu.mjs';
+import { R, S, PC, PSW, MDR, UNDEF, HAZ, HI, UC, UD, UV, resetCpu, execInterrupt, getRegs, setRegs, limitFault, trapLines, admits, setExecTrace, setCoverage, setFetchGuard, setPswHook, SP } from './core/cpu.mjs';
 import { run, resetInterp, configureInterp, setBreakpoints, setWatch, windowRemapped, stepAny, setForceHelper, flushDecode, interpState, setInterpState, setProbes, probeStep, probeForget, RUN_VISIT, RUN_LIMIT, RUN_FAULT, RUN_BP } from './core/interp.mjs';
 import { Intc, setIrqTrace } from './dev/intc.mjs';
 import { snapshotDevices, restoreDevices, devicesBytes } from './debug/snapshot.mjs';
@@ -150,6 +150,7 @@ export function createMachine({ rom, dramBytes = BOARD.dram_size, insnLimit = 10
   };
   mem.ctx.pc = () => R[PC] >>> 0;
   mem.ctx.insns = () => S.insns;
+  mem.ctx.sp = () => R[SP] >>> 0;
   mem.ctx.mdr = () => R[MDR] >>> 0;
   // the debug hooks start off (mem.initMemory, resetCpu, resetInterp and the Intc constructor reset theirs)
   let inCont = false;                           // inside a continue: a stopping watchpoint ends it (S.kick)
@@ -306,8 +307,14 @@ export function createMachine({ rom, dramBytes = BOARD.dram_size, insnLimit = 10
   }
   mem.markDirty(copy, rom.length);
   const stale = unloaded?.gaps.length ? fetchGuard(unloaded) : null;
-  setFetchGuard(stale && fetchAudit ? (pc, len) => { stale(pc, len); fetchAudit(pc, len); } : stale ?? fetchAudit);
-  if (strict !== null) mem.setStrict(strict);
+  const guards = [stale, fetchAudit, strict?.fetch ?? null].filter((g) => g !== null);
+  setFetchGuard(guards.length > 1 ? (pc, len) => { for (const g of guards) g(pc, len); } : guards[0] ?? null);
+  // the strict mode's interrupt-hold watch (src/core/irqhold.mjs), CPU 0's
+  const hold = strict?.hold ?? null;
+  const cpu0 = () => cores === null || cores.cur === 0;
+  if (strict !== null) mem.setStrict(hold === null ? strict : { ...strict, slowLoad: () => { if (hold.on && cpu0()) hold.load(); } });
+  setPswHook(hold === null ? null : (psw, pc, insns) => { if (cpu0()) hold.hook(psw, pc, insns, R[MDR]); });
+  const holdSet = (before) => { if (hold !== null && cpu0()) hold.set(before, R[PSW]); };
   // The flash library's window (src/fw/board.mjs; E143 has none, its lab never reaches one): RAM holding the part of
   // the main block the boot copies there, which later builds call by address (E147: the image head at 0x3FFDEFE0,
   // a d32 call from flash into it, X; E144: file 0x1681fe0, 6 KiB at 0x47000800, the reset head's copy, D).
@@ -382,13 +389,14 @@ export function createMachine({ rom, dramBytes = BOARD.dram_size, insnLimit = 10
       if (n === PC && (v | 0) !== R[PC]) probeForget();
       else if (n === 15 && (v >>> 0) !== S.insns) probeForget();
       if (n < 15) {
+        const psw = R[PSW];
         R[n] = v | 0;
-        if (n === PSW) { R[PSW] &= 0xffff; R[UNDEF] = 0; R[HAZ] = 0; }   // a debugger-written PSW is defined
+        if (n === PSW) { R[PSW] &= 0xffff; R[UNDEF] = 0; R[HAZ] = 0; holdSet(psw); }   // a debugger-written PSW is defined
       } else if (n === 15) S.insns = v >>> 0;
       else R[[HI, UC, UD, UV][n - 16]] = n === 19 ? v & 1 : v | 0;
       return true;
     },
-    setRegs(r16) { live(); runnable('setRegs'); notPaused('setRegs'); const pc = R[PC], n = S.insns; setRegs(r16); if (R[PC] !== pc || S.insns !== n) probeForget(); },
+    setRegs(r16) { live(); runnable('setRegs'); notPaused('setRegs'); const pc = R[PC], n = S.insns, psw = R[PSW]; setRegs(r16); holdSet(psw); if (R[PC] !== pc || S.insns !== n) probeForget(); },
     setBreakpoints(pcs) { live(); runnable('setBreakpoints'); notPaused('setBreakpoints'); setBreakpoints(pcs); },
     // H-IRQSTUB: the lab's stub code as [[lo, hi], ...] (pcs lo <= pc < hi), where an interrupt is not accepted (the
     // interrupt waits, looked at after every instruction, until pc leaves it). [] or null: none.
