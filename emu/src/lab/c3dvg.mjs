@@ -3,7 +3,7 @@
 // code: the drawing's tasks, its renderers, and a card program that draws through the same entries. Below it the lab
 // has no GPU: the camera's library writes command lists for a DMP "K3000" the lab does not model, so none of the
 // library runs. The entries are found by name (vgLibrary, src/fw/facts.mjs), never by an address set by hand.
-// No session installs it yet: the tests do (test/test_c3dvg.mjs).
+// Installed by `--c3d native` (src/lab/c3dtasks.mjs).
 //
 // What a hooked entry does:
 //   vg*              the same call on the software context; an entry the camera's code never calls is not modelled and
@@ -19,8 +19,10 @@
 //           bytes so, X, src/dev/vsccompose2.mjs drawImg2; that the GPU writes no premultiplied colour is I)
 //   A-VG-3  a drawing takes no time and never fails for want of memory. How long the camera takes, and what a shape too
 //           many does there, is not seen here
-//   A-VG-4  a picture (vgCreateImageDataDMP) is kept by its handle and size only, and drawing it leaves the frame as it is:
-//           its data's form is ?. `pictures` counts the ones left out
+//   A-VG-4  a picture's data (vgCreateImageDataDMP, format 0x401) is bytes A, B, G, R in 8 x 8 tiles in Morton order, the
+//           bottom row first, colour not multiplied by alpha: read from E148's one picture, which is a clean image in this
+//           form and no other tried, and whose parts lie where the camera's code draws them from (D). `pictures` counts
+//           the ones drawn
 import { OpenVG, VG, pathCoords, datatypeBytes } from '../dev/openvg.mjs';
 import { Unported } from '../core/mem.mjs';
 import { vgBody } from '../fw/facts.mjs';
@@ -30,6 +32,7 @@ import { cat } from '../util/bytes.mjs';
 const PRESENT = RETURN + 0x700;                                              // the harness's code page, past the other cores' returns
 const FORMAT_8888 = 3;                                                       // the callback's format number of a 32-bit buffer (D)
 const EGL = { SUCCESS: 0x3000, DISPLAY: 1, CONFIG: 1, CONTEXT: 1, SURFACE: 1, WINDOW: 1 };
+const IMAGE_TILED_ABGR = 0x401, IMAGE_MAX = 1024 * 1024 * 4;
 const SEGMENTS_MAX = 0x10000;                                                // a count past it is a wild argument, not a path
 const f32 = new Float32Array(1), bits = new Uint32Array(f32.buffer);
 const toF = (u) => { bits[0] = u; return f32[0]; }, fromF = (x) => { f32[0] = x; return bits[0]; };
@@ -39,19 +42,20 @@ export class C3dVg {
   // hle: the HLE whose core runs the drawing; lib: vgLibrary(image)
   constructor(hle, lib) {
     this.hle = hle; this.sim = hle.sim; this.lib = lib;
+    this.ready = null;                                                       // the open window's context, current (vg) or not
     this.surfaces = null;                                                    // one software surface a display buffer
     this.vg = null; this.turn = 0;
-    this.images = new Map(); this.pictures = 0; this.swaps = 0; this.last = null;
+    this.done = { draws: 0, errors: 0 };                                     // of the surfaces already destroyed
+    this.pictures = 0; this.swaps = 0; this.last = null;
     this.installed = false;
   }
   install() {
     if (this.installed) return;
     this.installed = true;
-    const image = this.hle.image, names = new Set();
+    const image = this.hle.image;
     const put = (fn, name, run) => {
       const { body, mask, size } = vgBody(image, fn);
       this.hle.hook(body, (h, r) => this.enter(h, r, name, run, mask, size), `S-C3DVG ${name}`);
-      names.add(name);
     };
     for (const [name, fn] of Object.entries(this.lib.entries)) put(fn, name, CALLS[name] ?? null);
     // these five have no name in the image and no entry but their callers' (the prologue is the CALL's)
@@ -59,7 +63,8 @@ export class C3dVg {
       const [mask, size] = this.hle.frame(fn);
       this.hle.hook(fn, (h, r) => this.enter(h, r, `window ${name}`, WINDOW[name], mask, size), `S-C3DVG window ${name}`);
     }
-    for (const name of Object.keys(CALLS)) if (!names.has(name)) throw new Error(`c3dvg: the image's tables name no ${name}`);
+    const missing = Object.keys(CALLS).filter((name) => !(name in this.lib.entries));
+    if (missing.length) throw new Error(`c3dvg: the image's tables name no ${missing.join(', ')}`);
   }
   enter(h, r, name, run, mask, size) {
     if (!run) throw new Unported(`c3dvg: ${name}`);
@@ -105,7 +110,26 @@ export class C3dVg {
   }
   count(n, what) { if (n > SEGMENTS_MAX) throw new Unported(`c3dvg: ${what} of ${n | 0}`); return n; }
   // the counters a report shows
-  stats() { return { swaps: this.swaps, draws: this.vg?.draws ?? 0, errors: this.vg?.errors ?? 0, pictures: this.pictures }; }
+  stats() {
+    const { draws = 0, errors = 0 } = this.ready ?? {};
+    return { swaps: this.swaps, draws: this.done.draws + draws, errors: this.done.errors + errors, pictures: this.pictures };
+  }
+}
+
+// A picture's data in the GPU's form (A-VG-4): bytes A, B, G, R in tiles of 8 x 8 pixels, a tile's pixels in Morton order
+// (x in the even bits), the tiles in rows, the bottom row first. The software context's r, g, b, a rows out
+export function untile(b, width, height) {
+  const out = new Uint8Array(width * height * 4);
+  let s = 0;
+  for (let ty = 0; ty < height; ty += 8) {
+    for (let tx = 0; tx < width; tx += 8) {
+      for (let k = 0; k < 64; k++, s += 4) {
+        const x = tx + (k & 1 | k >> 1 & 2 | k >> 2 & 4), y = ty + (k >> 1 & 1 | k >> 2 & 2 | k >> 3 & 4), o = (y * width + x) * 4;
+        out[o] = b[s + 3]; out[o + 1] = b[s + 2]; out[o + 2] = b[s + 1]; out[o + 3] = b[s];
+      }
+    }
+  }
+  return out;
 }
 
 const typeOf = (vg, h) => vg.objects.get(h)?.datatype;
@@ -150,10 +174,15 @@ const CALLS = {
   vgSetColor(a, vg) { vg.setColor(a.d0, a.d1); },
   vgSetParameteri(a, vg) { vg.setPaintParameter(a.d0, a.d1, [a.a0 | 0]); },
   vgSetParameterfv(a, vg) { vg.setPaintParameter(a.d0, a.d1, this.floats(a.a0, this.count(a.a1, 'vgSetParameterfv'))); },
-  // A-VG-4
-  vgCreateImageDataDMP(a, vg) { const h = vg.nextHandle++; this.images.set(h, { format: a.d0, width: a.d1, height: a.a1 }); return h; },
-  vgDrawSubImageDMP(a, vg) { if (!this.images.has(a.d0)) return void vg.fail(VG.BAD_HANDLE); this.pictures++; },
-  vgDestroyImage(a, vg) { if (!this.images.delete(a.d0)) vg.fail(VG.BAD_HANDLE); },
+  // the data in a0, its size in the first stack word; the second is the allowed qualities
+  vgCreateImageDataDMP(a, vg) {
+    const size = a.stack(0);
+    if (a.d0 !== IMAGE_TILED_ABGR || a.d1 & 7 || a.a1 & 7 || size !== a.d1 * a.a1 * 4 || size > IMAGE_MAX) throw new Unported(`c3dvg: a picture of format 0x${a.d0.toString(16)}, ${a.d1} x ${a.a1}, ${size} bytes`);
+    return vg.createImage(a.d1, a.a1, untile(this.sim.read(a.a0, size), a.d1, a.a1));
+  },
+  // sy is in a0 and the width in a1; the height on the stack
+  vgDrawSubImageDMP(a, vg) { vg.drawSubImage(a.d0, a.d1 | 0, a.a0 | 0, a.a1 | 0, a.stack(0) | 0); this.pictures++; },
+  vgDestroyImage(a, vg) { vg.destroyImage(a.d0); },
 
   eglGetError() { return EGL.SUCCESS; },
   eglGetDisplay() { return EGL.DISPLAY; },
@@ -165,7 +194,13 @@ const CALLS = {
   // (display a0, draw a1 and read d0, context d1): context 0 releases it
   eglMakeCurrent(a) { this.vg = a.d1 ? this.ready : null; return 1; },
   eglSwapBuffers() { return this.swap(); },
-  eglDestroySurface() { return 1; }, eglDestroyContext() { this.vg = this.ready = this.surfaces = null; this.images.clear(); return 1; },
+  eglDestroySurface() { return 1; },
+  eglDestroyContext() {
+    const { draws, errors } = this.stats();
+    this.done = { draws, errors };
+    this.vg = this.ready = this.surfaces = null;
+    return 1;
+  },
   eglTerminate() { return 1; }, eglReleaseThread() { return 1; },
 };
 const WINDOW = {

@@ -2027,6 +2027,15 @@ if (take("C3D drawing library")) {
   [...vu.bad, ...cu.bad, ...lines].forEach((x) => console.log('  ', x));
   bad += vu.bad.length + cu.bad.length + (lines.length ? 1 : 0);
 }
+// the camera's own C3D drawing in a session (--c3d native): Color Creator on E148 and E144, its wheel, both dials and the
+// way back to shooting; E143's refusal (test_c3dvg.mjs c3dvgSessions)
+if (take("C3D drawing sessions")) {
+  const { c3dvgSessions } = await import('../test/test_c3dvg.mjs'), r = await c3dvgSessions();
+  for (const m of r.not_run) notRun(`Color Creator with --c3d native on ${m}`, 'its blocks or its .BIN are not there');
+  console.log(`C3D drawing sessions: ${r.checks - r.bad.length}/${r.checks}`);
+  r.bad.forEach((x) => console.log('  ', x));
+  bad += r.bad.length;
+}
 // subject detection's frames: the scene's subject boxes and DISP_FRAME's transform without firmware, then a play
 // session on E143 whose DISP_FRAME draws the frames from MDET's own table on the scene's rider while the setting names
 // motorsports, one on the EVF (with MENU in and out), one switched from the TFT to the EVF under camapp 1 (the frame

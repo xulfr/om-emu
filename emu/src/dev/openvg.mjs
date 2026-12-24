@@ -6,6 +6,8 @@
 //            pixel's alpha is not evidence; which pixels a shape covers fully is
 //   A-OVG-2  curves are flattened to at most 1/32 pixel (the spec asks for a visually smooth curve)
 //   A-OVG-3  a stroke is the union of its segments' boxes, joins and caps, filled non-zero in one go
+//   A-OVG-4  a picture's pixel is sampled at the surface pixel's centre, the nearest one for the quality "nonantialiased" and
+//            between the four nearest for the others; its outline is not antialiased
 // A parameter, a segment type or a mode outside what is implemented throws Unported with its number (never drawn as
 // something else). An error the specification defines (a bad handle, an illegal argument) sets the error code and
 // has no other effect, as on the GPU; `errors` counts them, so that a caller can report a drawing that lost a call.
@@ -19,6 +21,7 @@ export const VG = {
   PATH_USER_TO_SURFACE: 0x1400, IMAGE_USER_TO_SURFACE: 0x1401, EVEN_ODD: 0x1900, NON_ZERO: 0x1901,
   CAP_BUTT: 0x1700, CAP_ROUND: 0x1701, CAP_SQUARE: 0x1702, JOIN_MITER: 0x1800, JOIN_ROUND: 0x1801, JOIN_BEVEL: 0x1802,
   BLEND_SRC: 0x2000, BLEND_SRC_OVER: 0x2001, STROKE_PATH: 1, FILL_PATH: 2, PAINT_TYPE: 0x1A00, PAINT_COLOR: 0x1A01, PAINT_TYPE_COLOR: 0x1B00,
+  DRAW_IMAGE_NORMAL: 0x1F00, IMAGE_QUALITY_NONANTIALIASED: 1,
   BAD_HANDLE: 0x1000, ILLEGAL_ARGUMENT: 0x1001, PATH_CAPABILITY: 0x1003,
 };
 const SUB = 8;                                                              // A-OVG-1
@@ -76,7 +79,8 @@ export class OpenVG {
     this.matrix = { [VG.PATH_USER_TO_SURFACE]: identity(), [VG.IMAGE_USER_TO_SURFACE]: identity() };
     this.params = new Map([[VG.MATRIX_MODE, VG.PATH_USER_TO_SURFACE], [VG.FILL_RULE, VG.EVEN_ODD], [VG.BLEND_MODE, VG.BLEND_SRC_OVER],
       [VG.STROKE_LINE_WIDTH, 1], [VG.STROKE_CAP_STYLE, VG.CAP_BUTT], [VG.STROKE_JOIN_STYLE, VG.JOIN_MITER], [VG.STROKE_MITER_LIMIT, 4],
-      [VG.MASKING, 0], [VG.SCISSORING, 0], [VG.CLEAR_COLOR, [0, 0, 0, 0]]]);
+      [VG.MASKING, 0], [VG.SCISSORING, 0], [VG.CLEAR_COLOR, [0, 0, 0, 0]],
+      [VG.IMAGE_QUALITY, 2], [VG.IMAGE_MODE, VG.DRAW_IMAGE_NORMAL]]);
     this.paint = { [VG.STROKE_PATH]: 0, [VG.FILL_PATH]: 0 };                 // 0: the default paint, opaque black
   }
 
@@ -95,7 +99,8 @@ export class OpenVG {
       case VG.STROKE_CAP_STYLE: only([VG.CAP_BUTT, VG.CAP_ROUND, VG.CAP_SQUARE]); break;
       case VG.STROKE_JOIN_STYLE: only([VG.JOIN_MITER, VG.JOIN_ROUND, VG.JOIN_BEVEL]); break;
       case VG.MASKING: case VG.SCISSORING: only([0]); break;
-      case VG.IMAGE_QUALITY: only([1, 2, 4]); break;                         // of a drawn image: none is drawn here
+      case VG.IMAGE_QUALITY: only([1, 2, 4]); break;
+      case VG.IMAGE_MODE: only([VG.DRAW_IMAGE_NORMAL]); break;
       case VG.RENDERING_QUALITY: only([0x1201, 0x1202]); break;              // faster, better: both antialiased
       case VG.STROKE_LINE_WIDTH: case VG.STROKE_MITER_LIMIT: break;
       default: throw new Unported(`openvg: parameter 0x${type.toString(16)}`);
@@ -336,6 +341,48 @@ export class OpenVG {
     return out;
   }
 
+  // ---- pictures ---------------------------------------------------------------------------------------------------
+  // rgba: width x height non-premultiplied 8-bit r, g, b, a, the bottom row first
+  createImage(width, height, rgba) {
+    if (!(width > 0 && height > 0) || rgba.length !== width * height * 4) throw new RangeError(`openvg: a picture of ${width} x ${height} from ${rgba.length} bytes`);
+    return this.add(new Image(width, height, rgba));
+  }
+  destroyImage(h) { if (this.obj(h, Image)) this.objects.delete(h); }
+  // the part of the picture at (sx, sy) with its lower left corner at the user space's origin
+  drawSubImage(h, sx, sy, w, ht) {
+    const im = this.obj(h, Image);
+    if (!im) return;
+    if (w <= 0 || ht <= 0 || sx < 0 || sy < 0 || sx + w > im.width || sy + ht > im.height) return void this.fail(VG.ILLEGAL_ARGUMENT);
+    this.draws++;
+    const M = this.matrix[VG.IMAGE_USER_TO_SURFACE], W = this.width, H = this.height, px = this.px;
+    if (M[2] || M[5] || M[8] !== 1) throw new Unported('openvg: a picture under a projective matrix');
+    const det = M[0] * M[4] - M[3] * M[1];
+    if (!det) return;
+    const xs = [0, w, 0, w].map((x, k) => M[0] * x + M[3] * (k >> 1) * ht + M[6]), ys = [0, w, 0, w].map((x, k) => M[1] * x + M[4] * (k >> 1) * ht + M[7]);
+    if (![...xs, ...ys].every(Number.isFinite)) throw new Unported('openvg: a picture whose corner is not a finite number');
+    const i0 = Math.max(0, Math.floor(Math.min(...xs))), i1 = Math.min(W, Math.ceil(Math.max(...xs)));
+    const j0 = Math.max(0, Math.floor(Math.min(...ys))), j1 = Math.min(H, Math.ceil(Math.max(...ys)));
+    const nearest = this.get(VG.IMAGE_QUALITY) === VG.IMAGE_QUALITY_NONANTIALIASED, src = this.get(VG.BLEND_MODE) === VG.BLEND_SRC, s = [0, 0, 0, 0];
+    const add = (x, y, k) => {                                               // a pixel's share, premultiplied; outside the part, its edge pixel
+      const o = ((sy + Math.min(ht - 1, Math.max(0, y))) * im.width + sx + Math.min(w - 1, Math.max(0, x))) * 4, a = im.rgba[o + 3] / 255 * k;
+      s[0] += im.rgba[o] / 255 * a; s[1] += im.rgba[o + 1] / 255 * a; s[2] += im.rgba[o + 2] / 255 * a; s[3] += a;
+    };
+    for (let j = j0; j < j1; j++) {
+      for (let i = i0; i < i1; i++) {
+        const X = i + 0.5 - M[6], Y = j + 0.5 - M[7], u = (M[4] * X - M[3] * Y) / det, v = (M[0] * Y - M[1] * X) / det;
+        if (!(u >= 0 && u < w && v >= 0 && v < ht)) continue;
+        s.fill(0);
+        if (nearest) add(Math.floor(u), Math.floor(v), 1);
+        else {
+          const x = Math.floor(u - 0.5), y = Math.floor(v - 0.5), fx = u - 0.5 - x, fy = v - 0.5 - y;
+          for (const [dx, dy, k] of [[0, 0, (1 - fx) * (1 - fy)], [1, 0, fx * (1 - fy)], [0, 1, (1 - fx) * fy], [1, 1, fx * fy]]) if (k) add(x + dx, y + dy, k);
+        }
+        const o = (j * W + i) * 4, keep = src ? 0 : 1 - s[3];
+        for (let k = 0; k < 4; k++) px[o + k] = s[k] + px[o + k] * keep;
+      }
+    }
+  }
+
   // ---- pixels -----------------------------------------------------------------------------------------------------
   clear(x, y, w, h) {
     if (w <= 0 || h <= 0) return void this.fail(VG.ILLEGAL_ARGUMENT);
@@ -409,3 +456,4 @@ export class OpenVG {
   }
 }
 class Paint { constructor() { this.rgba = [0, 0, 0, 1]; } }
+class Image { constructor(width, height, rgba) { this.width = width; this.height = height; this.rgba = rgba; } }

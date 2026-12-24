@@ -4,7 +4,7 @@
 //   the two fill rules on nested squares, relative and H / V segments, a path's scale and bias, the matrix calls' order,
 //   curves (a circle of arcs, of a cubic; a quadratic's area; small / large and both turns of an arc), strokes (width,
 //   the three caps, the three joins with the miter limit, a closed path, a point), vgModifyPathCoords, vgTransformPath,
-//   vgPointAlongPath, a destroyed paint that is still set, bad handles as errors without effect, and the refusals
+//   vgPointAlongPath, pictures (their place, a part, scale, turn, blend and quality), a destroyed paint that is still set, bad handles as errors without effect, and the refusals
 //   node emu/test/test_openvg.mjs
 import { OpenVG, VG, pathCoords } from '../src/dev/openvg.mjs';
 import { Unported } from '../src/core/mem.mjs';
@@ -102,6 +102,24 @@ export function openvgUnits() {
   refused(() => v.set(VG.SCISSORING, 1), 'scissoring'); refused(() => v.set(VG.BLEND_MODE, 0x2005), 'another blend mode');
   refused(() => v.setPaintParameter(v.createPaint(), VG.PAINT_TYPE, [0x1B01]), 'a gradient'); refused(() => v.set(0x1199, 0), 'an unknown parameter');
   refused(() => v.setv(VG.STROKE_DASH_PATTERN, [4, 4]), 'a dash pattern'); refused(() => draw(v, [2, 4, 4], [0, 0, NaN, 1, 2, 2]), 'a coordinate that is not a number');
+
+  // pictures (A-OVG-4): 4 x 2, a column a colour, the upper row half transparent
+  const cols = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]], art = Uint8Array.from([255, 128].flatMap((a) => cols.flatMap((x) => [...x, a])));
+  const pic = (f) => { v = fresh(); v.set(VG.IMAGE_QUALITY, VG.IMAGE_QUALITY_NONANTIALIASED); v.set(VG.MATRIX_MODE, VG.IMAGE_USER_TO_SURFACE); const h = v.createImage(4, 2, art); f(h); return v; };
+  pic((h) => { v.translate(10, 20); v.drawSubImage(h, 0, 0, 4, 2); });
+  ok(same(at(v, 10, 20), [255, 0, 0, 255]) && same(at(v, 13, 20), [255, 255, 255, 255]) && same(at(v, 12, 21), [0, 0, 128, 128]) && !at(v, 14, 20)[3] && !at(v, 10, 22)[3], `a picture, the bottom row first: ${at(v, 12, 21)}`);
+  near(area(v), 4 + 4 * 128 / 255, 0.01, 'a picture\'s cover');
+  pic((h) => { v.scale(2, 3); v.drawSubImage(h, 1, 0, 2, 1); });
+  ok(same(at(v, 1, 2), [0, 255, 0, 255]) && same(at(v, 2, 0), [0, 0, 255, 255]) && !at(v, 4, 0)[3] && !at(v, 0, 3)[3], 'a part of a picture, scaled');
+  pic((h) => { v.translate(20, 20); v.rotate(90); v.drawSubImage(h, 0, 0, 4, 1); });
+  ok(same(at(v, 19, 20), [255, 0, 0, 255]) && same(at(v, 19, 23), [255, 255, 255, 255]), 'a picture turned by 90 degrees');
+  pic((h) => { v.setv(VG.CLEAR_COLOR, [0, 0, 0, 1]); v.clear(0, 0, 64, 64); v.drawSubImage(h, 0, 1, 4, 1); });
+  ok(same(at(v, 0, 0), [128, 0, 0, 255]), `a half transparent picture over black: ${at(v, 0, 0)}`);
+  pic((h) => { v.set(VG.IMAGE_QUALITY, 2); v.scale(2, 1); v.drawSubImage(h, 0, 0, 2, 1); });
+  ok(same(at(v, 0, 0), [255, 0, 0, 255]) && same(at(v, 1, 0), [191, 64, 0, 255]) && same(at(v, 2, 0), [64, 191, 0, 255]), `between four pixels at the other qualities: ${at(v, 1, 0)}`);
+  pic((h) => { v.drawSubImage(h, 1, 0, 4, 1); v.destroyImage(h); v.drawSubImage(h, 0, 0, 1, 1); });
+  ok(v.errors === 2 && area(v) === 0 && v.getError() === VG.ILLEGAL_ARGUMENT, `a part outside the picture, a destroyed picture: ${v.errors} errors`);
+  refused(() => pic((h) => { v.loadMatrix([1, 0, 0.1, 0, 1, 0, 0, 0, 1]); v.drawSubImage(h, 0, 0, 1, 1); }), 'a picture under a projective matrix');
   return { checks, bad };
 }
 

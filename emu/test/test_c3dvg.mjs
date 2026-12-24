@@ -8,13 +8,18 @@
 //   c3dvgFirmware  (E148's main block; `--native`, a process of its own) the camera's own code over the library on a bare
 //                  core: the surface's set-up, Color Creator's objects, two of its frames and the tear-down. The ring's
 //                  radius follows the value given to the renderer; no call is in error; the pictures are counted
+//   c3dvgSessions  (E148 and E144 with their .BIN; `--sessions`) bin/session.mjs --c3d native: Color Creator opened from the
+//                  control panel, both dials, a half press back to shooting. The wheel's colours are on the display, a dial
+//                  changes the frame, the library counts no error and S-C3D's own wheel is not used; E143 refuses the option
+//   node emu/test/test_c3dvg.mjs --sessions
 //   node emu/test/test_c3dvg.mjs [--native [--image FILE]]           (FILE: an expanded main image instead of unpacked/)
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import os from 'node:os';
+import { spawn, spawnSync } from 'node:child_process';
 import { vgLibrary, vgBody } from '../src/fw/facts.mjs';
-import { C3dVg } from '../src/lab/c3dvg.mjs';
+import { C3dVg, untile } from '../src/lab/c3dvg.mjs';
 import { VG } from '../src/dev/openvg.mjs';
 import { Unported } from '../src/core/mem.mjs';
 
@@ -33,11 +38,12 @@ const SETUP = ['.open', '.display', 'eglGetDisplay', 'eglInitialize', 'eglBindAP
 const TEARDOWN = ['eglMakeCurrent', 'eglDestroySurface', 'eglDestroyContext', '.destroy', 'eglTerminate', 'eglReleaseThread', '.close'];
 const PAIR = 0xA2643900, KEPT = 0x62600000;
 // An image with the library's tables and functions (the form of E148's, none of its bytes): the application's two
-// functions at 0x1000, the library at 0x4000, the names and the tables past it
+// functions at 0x1000, the library at 0x14000 (the rule takes a call within 64 KB of the library as its own), the names and
+// the tables past it
 function synthetic(edit = {}) {
-  const g = new Uint8Array(0x9000).fill(0xcb), at = {}, w32 = (o, v) => { for (let i = 0; i < 4; i++) g[o + i] = v >>> 8 * i; };
+  const g = new Uint8Array(0x19000).fill(0xcb), at = {}, w32 = (o, v) => { for (let i = 0; i < 4; i++) g[o + i] = v >>> 8 * i; };
   g.set([0xfc, 0xdc, 0xc5, 0x10, 0x02, 0x60, 0xf0, 0xf4], 0xb6);              // the reset head's jump
-  let o = 0x4000;
+  let o = 0x14000;
   for (const n of [...EGL, ...VGN]) {                                        // movm [d2,a2],(sp); add -8,sp ... ret [d2,a2],16
     at[n] = o; g.set([0xcf, 0xa0, 0xf8, 0xfe, 0xf8, 0x00, 0xdf, 0xa0, 16], o); o += 16;
   }
@@ -48,10 +54,11 @@ function synthetic(edit = {}) {
   const setter = [0xfc, 0xdd, 0, 0, 0, 0, 0x70, 0xf8, 0x04, 0x04, 0x61, 0xf8, 0x15, 0x04, 0xde, 0x00, 0x00];
   if (!edit.noSetter) { g.set(setter, 0x1200); w32(0x1202, PAIR); }
   g.set([0xfc, 0x81, 0, 0, 0, 0, 0x58, 0x08, 0xfc, 0xdc, 0, 0, 0, 0, 0xa0, 0x00], 0x1300); w32(0x1302, KEPT); w32(0x130a, KEPT);
-  for (let k = 0; k < (edit.swaps ?? 1); k++) call(0x4800 + 0x10 * k, 0x1300, 0x00, 4);
-  let s = 0x6000, t = 0x7000;
+  for (let k = 0; k < (edit.swaps ?? 1); k++) call(0x14800 + 0x10 * k, 0x1300, 0x00, 4);
+  let s = 0x16000, t = 0x17000;
   const table = (names) => { for (const n of names) { g[s++] = 0; w32(t, BASE + s); w32(t + 4, BASE + at[n]); for (const c of n) g[s++] = c.charCodeAt(0); g[s++] = 0; t += 8; } w32(t, 0); w32(t + 4, 0); t += 16; };
   table(EGL); if (!edit.noVg) table(edit.vg ?? VGN);
+  if (edit.copy) { table(EGL); if (edit.copy === 'changed') w32(t - 16 - 8 * EGL.length + 4, BASE + at.vgClear); }   // the table a second time
   return { img: g, at };
 }
 
@@ -78,8 +85,10 @@ export function c3dvgUnits() {
   ok(lib.buffers === PAIR && lib.present.fn === n(0x1300) && lib.present.mask === 0 && lib.present.size === 4, `vgLibrary: the buffers' word and the finished frame's callback: ${JSON.stringify([lib.buffers, lib.present])}`);
   ok(vgLibrary(synthetic({ noVg: true }).img) === undefined, 'vgLibrary: an image without the drawing\'s table has no library');
   const refuse = (edit, re, what) => { const e = thrown(() => vgLibrary(synthetic(edit).img)); ok(e && re.test(e.message), `vgLibrary refuses ${what}: ${e?.message}`); };
-  refuse({ setup: SETUP.filter((x) => x !== '.create') }, /calls - - eglGetDisplay eglInitialize eglBindAPI eglChooseConfig/, 'a set-up with no window made');
-  refuse({ teardown: [...TEARDOWN, '.close'] }, /eglDestroyContext calls/, 'a tear-down with one call more');
+  refuse({ setup: SETUP.filter((x) => x !== '.create') }, /the calls around eglCreateWindowSurface's are/, 'a set-up with no window made');
+  refuse({ teardown: [...TEARDOWN, ...TEARDOWN] }, /2 calls of eglDestroyContext/, 'two tear-downs in one');
+  ok(JSON.stringify(vgLibrary(synthetic({ copy: 'same' }).img)) === JSON.stringify(lib), 'vgLibrary: a second copy of a table with the same rows is the same table');
+  refuse({ copy: 'changed' }, /2 tables name eglSwapBuffers/, 'a second table with another function');
   refuse({ noSetter: true }, /no setter/, 'an image without the buffers\' setter');
   refuse({ swaps: 2 }, /2 callers/, 'a callback with two callers');
   refuse({ vg: VGN.slice(20, 26) }, /table has 6 rows/, 'a table too short to be the library\'s');
@@ -129,14 +138,26 @@ export function c3dvgUnits() {
   S.write(DATA, new Uint8Array(Int16Array.of(0, 0, 8, 0).buffer)); run('vgModifyPathCoords', { d0: pa, d1: 0, a0: DATA, a1: 2 });
   run('vgPointAlongPath', { d0: pa, d1: 0, a0: DATA, a1: DATA + 4 }, [2, f32(3), DATA + 8, 0]);
   ok([...new Float32Array(S.read(DATA, 12).buffer)].join() === '3,0,1' && run('vgGetError').d0 === 0, 'vgModifyPathCoords: data in a0, count in a1; vgPointAlongPath: x, y in a0, a1, count and distance on the stack, a null tangent left out');
-  const im = run('vgCreateImageDataDMP', { d0: 0x401, d1: 16, a0: DATA, a1: 16 }, [1024, 7]).d0;
-  run('vgDrawSubImageDMP', { d0: im, d1: 0, a0: 0, a1: 8 }, [8]); run('vgDestroyImage', { d0: im });
-  ok(c.pictures === 1 && run('vgGetError').d0 === 0, 'a picture is counted and leaves the frame as it is');
+  // a picture of 16 x 8: tile 1's pixel (1, 0) is its second in Morton order, (0, 1) its third; the rest is clear
+  const pic = new Uint8Array(16 * 8 * 4); pic.set([255, 1, 2, 3, 128, 4, 5, 6], (64 + 1) * 4);
+  const flat = untile(pic, 16, 8), fp = (x, y) => [...flat.subarray((y * 16 + x) * 4, (y * 16 + x) * 4 + 4)].join();
+  ok(fp(9, 0) === '3,2,1,255' && fp(8, 1) === '6,5,4,128' && flat.reduce((n, v) => n + (v > 0), 0) === 8, `untile: tiles in Morton order, A B G R to r g b a: ${fp(9, 0)} ${fp(8, 1)}`);
+  S.write(DATA, pic);
+  const im = run('vgCreateImageDataDMP', { d0: 0x401, d1: 16, a0: DATA, a1: 8 }, [512, 7]).d0;
+  run('vgSeti', { d0: VG.MATRIX_MODE, d1: VG.IMAGE_USER_TO_SURFACE }); run('vgLoadIdentity');
+  run('vgDrawSubImageDMP', { d0: im, d1: 8, a0: 0, a1: 4 }, [4]);
+  ok(c.pictures === 1 && run('vgGetError').d0 === 0, 'a picture drawn is counted, with no error');
+  swap(); const seen = [px(B[1], 1, H - 1), px(B[1], 0, H - 1)];
+  ok(seen[0] === '255,1,2,3', `the picture's part from column 8 at the lower left corner: ${seen}`);
+  run('vgDestroyImage', { d0: im });
+  ok([{ d0: 0x402, d1: 16, a1: 8 }, { d0: 0x401, d1: 12, a1: 8 }, { d0: 0x401, d1: 16, a1: 16 }].every((q) => thrown(() => run('vgCreateImageDataDMP', { ...q, a0: DATA }, [512, 7])) instanceof Unported),
+    'a picture of another format, not in whole tiles or of another size is refused');
   run('vgDrawSubImageDMP', { d0: im }, [8]); ok(run('vgGetError').d0 === VG.BAD_HANDLE, 'a destroyed picture is a bad handle');
   ok(/vgMask/.test(thrown(() => run('vgMask'))?.message) && /eglWaitGL/.test(thrown(() => run('eglWaitGL'))?.message), 'an entry the camera\'s code does not call is refused by its name');
   ok(thrown(() => run('vgAppendPathData', { d0: pa, d1: 0x7FFFFFFF, a0: DATA, a1: DATA })) instanceof Unported, 'a wild count is refused, not read');
   run('eglMakeCurrent', { a0: 1 }); ok(thrown(() => run('vgFlush')) instanceof Unported, 'released, no surface is current');
-  run('eglDestroyContext'); run('.destroy'); run('.close');
+  const { draws, errors } = c.stats(); run('eglDestroyContext'); run('.destroy'); run('.close');
+  ok(draws === 2 && errors === 1 && c.stats().draws === draws && c.stats().errors === errors, `the counters outlive the surface: ${JSON.stringify(c.stats())}`);
   const { vgClear, ...others } = lib.entries, less = thrown(() => new C3dVg(new FakeHle(img), { ...lib, entries: others }).install());
   ok(vgClear && /no vgClear/.test(less?.message), 'install refuses a library without an entry it serves');
   return { checks: t.checks, bad: t.bad };
@@ -151,7 +172,10 @@ export async function c3dvgFirmware(image) {
   const B = [0x62700000, 0x62800000], W = 256;
   c.install(); sim.word(lib.buffers, B[0]); sim.word(lib.buffers + 4, B[1]);
   hle.hook(disasm(E148.alloc), (h, r) => h.finish(r, { a0: 0x62A00000 }), 'test alloc');
-  hle.hook(disasm(E148.resource), (h, r) => { sim.word(DATA + 0x100, 0x62A00000); sim.word(DATA + 0x104, 0x1000); h.finish(r, { a0: DATA + 0x100 }); }, 'test resource');
+  // the picture the objects ask for, all transparent: its real data is in the resource block, which a bare core does not load
+  const PIC = [256, 768], ART = 0x62B00000;
+  sim.write(ART, new Uint8Array(PIC[0] * PIC[1] * 4));
+  hle.hook(disasm(E148.resource), (h, r) => { sim.word(DATA + 0x100, ART); sim.word(DATA + 0x104, PIC[0] * PIC[1] * 4); h.finish(r, { a0: DATA + 0x100 }); }, 'test resource');
   hle.hook(disasm(E148.updateSend), (h, r) => { sent.push([r.d0 >>> 0, sim.u32(r.a0 >>> 0)]); h.finish(r, { d0: 0 }); }, 'test send');
   const go = (fn, regs = null) => hle.call(disasm(fn), regs);
   go(E148.surface, { d0: W, d1: W }); go(E148.objects);
@@ -163,7 +187,7 @@ export async function c3dvgFirmware(image) {
   }
   ok(radii.every((x, k) => Math.abs(x - (16 * [2, 4][k] + 1)) <= 1), `Color Creator's ring at values 2 and 4: radii ${radii}, want 33 and 65 (16 a step, and 1)`);
   ok(JSON.stringify(sent) === JSON.stringify([[3, B[0]], [3, B[1]]]), `a frame's message 3 names its buffer: ${JSON.stringify(sent)}`);
-  ok(c.vg?.errors === 0 && c.swaps === 2 && c.vg.draws === 2 && c.pictures === 20, `two frames with no call in error: ${JSON.stringify(c.stats())}, want 2 draws and 20 pictures left out`);
+  ok(c.vg?.errors === 0 && c.swaps === 2 && c.vg.draws === 22 && c.pictures === 20, `two frames with no call in error: ${JSON.stringify(c.stats())}, want 22 draws, 20 of them pictures`);
   go(E148.teardown); ok(c.vg === null, 'the tear-down releases the surface');
   return { checks: t.checks, bad: t.bad };
 }
@@ -176,6 +200,48 @@ export async function c3dvgNative() {
   return { status: r.status, lines: (r.stdout + r.stderr).trim().split('\n') };
 }
 
+const RIGHT7 = [...Array(7).fill('right'), 'wait:900'], CLOSED = 'SS_COMMON/ID_ST_CA_REQ_DISP';
+// how each body reaches Color Creator from the shooting screen: Picture Mode's row of the control panel, then the wheel
+const OPEN_CREATOR = { E148: ['ok', 'ok', 'wait:1500', ...RIGHT7, 'down', 'wait:900'], E144: ['ok', 'wait:1500', 'right', 'right', 'right', 'wait:600', 'ok', 'wait:900', ...RIGHT7, 'info', 'wait:900'] };
+// {checks, bad, not_run: [the bodies without their firmware]}
+export async function c3dvgSessions(models = Object.keys(OPEN_CREATOR)) {
+  const { MODELS, romPath } = await import('../src/fw/models.mjs'), { binPin, blocksPresent } = await import('../host/blobs.mjs'), { read_png } = await import('../checks/lib/png.mjs');
+  const t = tester(), { ok } = t, REPO = new URL('../..', import.meta.url).pathname, not_run = [];
+  const session = (code, args) => new Promise((done) => {
+    const p = spawn(process.execPath, [new URL('../bin/session.mjs', import.meta.url).pathname, '--model', code, '--nvram', 'off', '--no-card', '--c3d', 'native', ...args], { env: { ...process.env, OM_EMU_MODEL: code } });
+    let out = '', err = '';
+    p.stdout.on('data', (b) => { out += b; }); p.stderr.on('data', (b) => { err += b; });
+    p.on('close', (status) => done({ status, err, docs: out.split('\n').filter((l) => l[0] === '{').map((l) => JSON.parse(l)) }));
+  });
+  const dirs = [process.env.OM_FW_DIR].filter(Boolean).flatMap((d) => [path.resolve(REPO, d), path.resolve(d)]);
+  const bin = (m) => [path.join(REPO, binPin(m).rel), ...dirs.map((d) => path.join(d, m.bin))].some((f) => fs.existsSync(f));   // where checks/lib/env.mjs loadNandBin looks
+  const run = async (code) => {
+    if (!blocksPresent(MODELS[code]) || !bin(MODELS[code])) return void not_run.push(code);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `om-c3d-${code}-`));
+    try {
+      const r = await session(code, ['--out', dir, ...OPEN_CREATOR[code], 'shot:a.png', 'main_dial:+2', 'wait:500', 'shot:b.png', 'sub_dial:+2', 'wait:500', 'shot:c.png', 's1', 'wait:900']);
+      const sum = r.docs.at(-1) ?? {}, frames = r.docs.filter((d) => d.token?.startsWith('shot:')).map((d) => d.frame);
+      ok(r.status === 0 && sum.ok === true, `${code}: the session ends well: ${r.status} ${r.err.trim().split('\n').at(-1)}`);
+      if (!sum.ok) return;
+      ok(frames.length === 3 && new Set(frames).size === 3, `${code}: each dial changes the frame: ${frames}`);
+      const [w, h, rows] = read_png(path.join(dir, 'a.png')), ink = [0, 0, 0];     // pixels with one of red, green and blue well above the two others
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let k = 0; k < 3; k++) if (rows[y][3 * x + k] > 60 + Math.max(rows[y][3 * x + (k + 1) % 3], rows[y][3 * x + (k + 2) % 3])) ink[k]++;
+      ok(ink.every((n) => n > 700), `${code}: the wheel's red, green and blue parts are on the display: ${ink} pixels`);
+      const last = r.docs.at(-2);
+      ok(last.gui === CLOSED, `${code}: a half press goes back to shooting: ${last.gui}`);
+      const { c3d, stand_ins: used } = sum;
+      ok(c3d?.errors === 0 && c3d.swaps >= 3 && c3d.pictures > 0 && c3d.draws > c3d.pictures, `${code}: the library's counts: ${JSON.stringify(c3d)}`);
+      ok(['H-C3DTASKS', 'S-C3DGPU', 'S-C3DRES', 'S-C3DVG'].every((x) => used.includes(x)) && !used.includes('S-C3D'), `${code}: its stand-ins: ${used.filter((x) => /C3D/.test(x))}`);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  };
+  for (const m of models) await run(m);
+  if (fs.existsSync(path.join(REPO, romPath(MODELS.E143)))) {
+    const r = await session('E143', ['wait:10']);
+    ok(r.status !== 0 && /drawing tasks run on CPU 1/.test(r.err), `E143 refuses --c3d native: ${r.status} ${r.err.trim().split('\n').at(-1)}`);
+  }
+  return { checks: t.checks, bad: t.bad, not_run };
+}
+
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const say = (what, u) => { console.log(`${what}: ${u.checks - u.bad.length}/${u.checks}`); u.bad.forEach((x) => console.log('  ', x)); process.exitCode ||= u.bad.length ? 1 : 0; };
   if (process.argv.includes('--native')) {
@@ -185,5 +251,9 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
     const image = k > 0 ? new Uint8Array(fs.readFileSync(process.argv[k + 1]))
       : expandImage(new Uint8Array(fs.readFileSync(path.resolve(new URL('../..', import.meta.url).pathname, romPath(MODELS.E148)))));
     say('c3dvg on E148\'s drawing code', await c3dvgFirmware(image));
+  } else if (process.argv.includes('--sessions')) {
+    const u = await c3dvgSessions();
+    say('c3dvg sessions', u);
+    if (u.not_run.length) console.log(`   NOT RUN (no firmware): ${u.not_run.join(' ')}`);
   } else say('c3dvg', c3dvgUnits());
 }
