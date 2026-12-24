@@ -32,7 +32,12 @@
 //   the device event scheduler; src/dev/sched.mjs, A-INSNTIME, A-CORETIME, H-LABWAIT; the summary's time) | 'lab' (the
 //   lab clock moves only by the lab's doorbells), lang CODE (play's --lang; default 'en', validated against the model's supported
 //   languages and kept across restart), osdErrors 'fail' (the default: a step with an OSD engine refusal fails) | 'report'
-//   (the step's record only lists it), nand 'extract' (the default: unpacked/<code>'s NAND extract, whose records stop
+//   (the step's record only lists it), onReset 'fail' (the default: a step in which the firmware asks for the camera's
+//   reset fails, src/lab/verdicts.mjs) | 'restart' (the camera starts again within that step, with the card, the
+//   nvram FILE and the controls' positions as they were, the USB cable out: A-RESET-1; the rest of the step is
+//   dropped, its record has reset; so too after a power-off with a start alarm, which else leaves the session off; a
+//   reset asked for before the start is done still fails, so a build that resets at every start does not go on for
+//   ever), nand 'extract' (the default: unpacked/<code>'s NAND extract, whose records stop
 //   at 64 KiB but for Grainy Film's grain, src/fw/nand.mjs KEPT_RESOURCES) | 'bin' (the whole NAND read from the model's
 //   .BIN, checks/lib/env.mjs loadNandBin: a record the extract does not keep),
 //   out DIR (session-N.json logs; relative paths of the tokens resolve
@@ -583,7 +588,7 @@ export async function openSession(o = {}) {
   const puts = pairs(o.cardPut, '--card-put'), gets = pairs(o.cardGet, '--card-get');
   // play's --a15 and --device: the A15 guard's mode (auto: under play's bracket guard) and the device shown at the start
   // (the eye sensor's or LV's switch tokens change it later; shot: takes the shown device's frame)
-  const a15Arg = o.a15 ?? 'auto', rotateArg = o.rotate ?? 'auto', deviceArg = o.device ?? 'tft', langArg = validateLang(o.lang), osdPolicy = o.osdErrors ?? 'fail';
+  const a15Arg = o.a15 ?? 'auto', rotateArg = o.rotate ?? 'auto', deviceArg = o.device ?? 'tft', langArg = validateLang(o.lang), osdPolicy = o.osdErrors ?? 'fail', resetPolicy = o.onReset ?? 'fail';
   let cpuFaultsArg;
   try { cpuFaultsArg = cpuFaultMode(o.cpuFaults); } catch (e) { throw new TokenError(`--${e.message}`); }
   resetCpuFaultHits();                          // the run's hits, over every session (cpu_faults in the summary)
@@ -606,6 +611,7 @@ export async function openSession(o = {}) {
   if (insnNs !== null && (timeArg !== 'machine' || !Number.isInteger(insnNs) || insnNs < 1)) throw new TokenError(`--insn-ns ${insnNs}: a positive integer of ns, with --time machine`);
   const timeOpt = timeArg === 'machine' ? { nsPerInsn: insnNs ?? INSN_NS_DEFAULT } : null;
   if (!['fail', 'report'].includes(osdPolicy)) throw new TokenError(`--osd-errors ${osdPolicy}: fail or report`);
+  if (!['fail', 'restart'].includes(resetPolicy)) throw new TokenError(`--on-reset ${resetPolicy}: fail or restart`);
   if (!['auto', 'off', 'on'].includes(a15Arg)) throw new TokenError(`--a15 ${a15Arg}: auto, off or on`);
   const c3dArg = o.c3d ?? 'stand-in';
   if (!['stand-in', 'native'].includes(c3dArg)) throw new TokenError(`--c3d ${c3dArg}: stand-in or native`);
@@ -693,7 +699,7 @@ export async function openSession(o = {}) {
   const envFor = (k) => ({ ...baseEnv, card, ...(nv.file ? { nvram: fileNvram(nv.file) } : {}),
     ...(out ? { logSink: (name, text) => { const f = path.join(out, `session-${k}${name.slice('session'.length)}`); if (name.endsWith('.jsonl')) fs.appendFileSync(f, text); else fs.writeFileSync(f, text); } } : {}) });
 
-  const records = [], pokes = [], harness = [], calls = [], errors = [], standins = new Set();
+  const records = [], pokes = [], harness = [], calls = [], resets = [], errors = [], standins = new Set();
   let pl = null, failed = null, tasks = new Set(), audit = null, closed = false, lastFrameError = null;
   // traces and stops: the armed sets (run-time pcs, ranges {addr, len, kind}), the arming steps, the hits' totals; the
   // record whose inputs run now (a stop ends it, resume's takes over), the stop held now and the one the run ended at,
@@ -750,6 +756,36 @@ export async function openSession(o = {}) {
     if (!pl) return;
     note();
     try { pl.close_session(); } finally { pl.write_log(); }
+  };
+  // onReset 'restart': the session the firmware ended with a reset request (pl.reset_asked), started again as the same
+  // camera; false for any other end. rec: the step's record, which gets the request and the new session
+  const resetStart = (rec) => {
+    const asked = resetPolicy === 'restart' ? pl.reset_request() ?? pl.reset_asked : null;        // a call:'s request leaves the session open
+    if (asked === null) return false;
+    const { positions, ...reset } = asked;
+    startAgain(rec, positions, reset);
+    return true;
+  };
+  // the same after a power-off that left the start alarm running (supply_cut's alarm_s, src/lab/power.mjs), as the
+  // firmware's own power-off with a restart does
+  const alarmStart = (rec) => {
+    const { alarm_s, usb, lab_ns } = rec.supply_cut;
+    if (resetPolicy === 'restart' && alarm_s !== undefined) startAgain(rec, pl.off_positions, { seconds: alarm_s, from: 'by the start alarm its power-off set', lab_ns: lab_ns[1], usb });
+  };
+  const startAgain = (rec, positions, reset) => {
+    drain(rec);
+    closePlayer();
+    open(positions);
+    standins.add('A-RESET-1');
+    rec.reset = { ...reset, session: sessionNo };
+    resets.push({ step: rec.step, token: rec.token, ...rec.reset });
+    say(`${rec.token}: the firmware restarted the camera (${reset.from}); started again as session ${sessionNo}${reset.usb === 'in' ? ', with the USB cable out (it was in)' : ''}`);
+    if (pl.phase === 'error') fail(rec, `the start after the firmware's restart: ${labMessage()}`);
+    else sendArmedAgain(rec);
+  };
+  // the script's traces and stops, on the new session
+  const sendArmedAgain = (rec) => {
+    if (traced.pcs.length || traced.mem.length || stops.pcs.length || stops.mem.length) sendArmed(rec, true, true);
   };
   // stepInputs' list as the Player's inputs: each {type: 'wait', ms} as WAIT tokens toward the wait's end (stepInputs),
   // the next slice taken after the last one ran (a generator); with no session (after power:off) one WAIT:ms, which
@@ -879,7 +915,7 @@ export async function openSession(o = {}) {
         open(positions);
         rec.session = sessionNo;
         if (pl.phase === 'error') fail(rec, labMessage());
-        else if (traced.pcs.length || traced.mem.length || stops.pcs.length || stops.mem.length) sendArmed(rec, true, true);   // the script's traces and stops, on the new session
+        else sendArmedAgain(rec);
       } else if (st.kind === 'trace' || st.kind === 'break') arm(st, rec);
       else if (st.kind === 'core') {
         const { id: _id, ok: _ok, ...core } = debugOp('core', { core: st.core });
@@ -929,6 +965,7 @@ export async function openSession(o = {}) {
           const before = pl.dropped.toObject(), res = apply(inp);
           last = res;
           const r = running;                       // after a debug stop and resume, resume's record carries the rest
+          if (pl.phase === 'error' && resetStart(r)) { last = null; break; }
           if (pl.phase === 'error') { fail(r, labMessage()); if (pl.error?.stderr_tail) r.stderr_tail = pl.error.stderr_tail; break; }
           if (res.error) { fail(r, res.error); break; }
           if (res.dropped) { fail(r, `the player dropped ${JSON.stringify(inp)} (${Object.keys(pl.dropped.toObject()).filter((k) => pl.dropped.toObject()[k] !== before[k]).join(', ') || 'no reason counted'})`); break; }
@@ -936,6 +973,7 @@ export async function openSession(o = {}) {
           if (res.debug) {
             // a call:@FILE request with mem writes memory the firmware did not (a poke, as input()'s call with mem)
             if (st.kind === 'call' && st.request?.mem?.length) pokes.push({ step: rec.step, token: st.text, mem: st.request.mem });
+            if (!res.debug.ok && resetStart(r)) { last = null; break; }
             if (!res.debug.ok) { fail(rec, `${inp.op}: ${res.debug.error?.type ?? 'error'}: ${res.debug.error?.message ?? JSON.stringify(res.debug.error)}`); break; }
             if (st.kind === 'read') rec.hex = res.debug.hex;
             if (st.kind === 'setting') rec.setting = res.debug.setting;
@@ -954,6 +992,12 @@ export async function openSession(o = {}) {
         if (last?.record?.power_save) {
           rec.power_save = last.record.power_save;
           if (rec.power_save.not_saved) say(`${st.text}: ${rec.power_save.not_saved}`);
+        }
+        // a power-off followed to the supply cut (src/lab/power.mjs SupplyCut): the lever's, or a sleep's at its limit
+        if (last?.record?.supply_cut) {
+          rec.supply_cut = last.record.supply_cut;
+          if (rec.supply_cut.why) say(`${st.text}: the camera powered itself off (${rec.supply_cut.why})`);
+          alarmStart(rec);
         }
         if (st.kind === 'token' && HARNESS_TOKEN.test(st.token)) harness.push({ step: rec.step, token: st.token });
         if (rec.ok && pl.session) Object.assign(rec, inputState(st, t0));
@@ -1010,7 +1054,7 @@ export async function openSession(o = {}) {
     const st2 = pl?.status_doc ?? {};
     Object.assign(rec, { phase: pl?.phase ?? null, lab_ns: pl?.session?.lab?.lab_time() ?? null, gui: pl?.session ? st2.gui_name ?? null : null, frame: pl?.frame?.[3] ?? null });
     stepFaults(rec);
-    if (kind === 'restart') {
+    if (kind === 'restart' || rec.reset) {
       rec.nvram = st2.nvram ?? null;          // the stores the new session restored (S-NVRAM)
       rec.carried = st2.carried ?? null;      // the controls' positions carried from power:off (null: a fresh start)
     }
@@ -1127,7 +1171,7 @@ export async function openSession(o = {}) {
   const summary = () => {
     let cardRows = null;
     if (STORAGE) { try { cardRows = listing(); } catch (e) { if (BUG(e)) throw e; cardRows = { error: e.message }; } }
-    return { summary: true, ok: failed === null, model: MODEL, osd_errors_policy: osdPolicy, patch: fw ? patchLine(fw.summary) : null, patch_audit: audit ?? startAudit, stand_ins: [...standins], pokes, harness_inputs: harness, calls,
+    return { summary: true, ok: failed === null, model: MODEL, osd_errors_policy: osdPolicy, patch: fw ? patchLine(fw.summary) : null, patch_audit: audit ?? startAudit, stand_ins: [...standins], pokes, harness_inputs: harness, calls, ...(resetPolicy === 'restart' ? { resets } : {}),
       card: cardRows, card_file: cardFile, nvram: nv.file, errors: [...errors], steps: records.length, failed, ...(pl?.status_doc?.c3d ? { c3d: pl.status_doc.c3d } : {}), ...(strictLog ? { strict: strictLog.doc() } : {}),
       ...(cpuFaultsArg !== 'strict' ? { cpu_faults: cpuFaultsDoc() } : {}),
       traces: armedLog.length ? { armed: armedLog, now: describe(), counts: Object.fromEntries(hitTotals), hits_dropped: hitsDropped, stops: stopCount } : null, ended_at_stop: ended,

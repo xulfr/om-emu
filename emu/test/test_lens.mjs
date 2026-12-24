@@ -32,6 +32,9 @@ import { BUS } from '../src/core/mem.mjs';
 import { BOARD } from '../src/fw/board.mjs';
 import { LensMcu, LensError } from '../src/lab/lensmcu.mjs';
 import { LENSES, apertures } from '../src/lab/lenses.mjs';
+import { SioBus } from '../src/lab/sio.mjs';
+import { PowerIc } from '../src/lab/rails.mjs';
+import { PortExpander } from '../src/lab/portexp.mjs';
 // the default lens, the 12-40mm F2.8 PRO (src/lab/lenses.mjs), and its apertures in APEX x 256 (the same at every step)
 const LENS_1240 = LENSES['olympus-12-40-2.8'], AP_1240 = apertures(LENS_1240, 0);
 
@@ -134,11 +137,25 @@ function mcuTests(ok) {
   ok(/c1 77 \[02 03\]/.test(msg), `the refusal names the frame: ${msg}`);
 }
 
+// two PER_SIO channels on one controller index (E144's and E148's 11 and 12): a device each, told apart by address
+function busTests(ok) {
+  const MAP = 0x1000, map = new Uint8Array(64);
+  for (const [ch, i] of [[6, 2], [11, 6], [12, 6]]) map[2 * ch] = i;
+  const bus = new SioBus({ sim: { u32: () => MAP, read: (a, n) => map.slice(a - MAP, a - MAP + n) } }, [{ channel: 12, device: new PortExpander() }]);
+  bus.indices = { 12: 6 };
+  bus.attach(11, new PowerIc());
+  ok(bus.route(6, 0x30) === 11 && bus.route(6, 0x20) === 12 && bus.route(6, 0x31) === null && bus.route(2, 0x09) === null, `one controller index, two channels: ${[0x30, 0x20, 0x31].map((x) => bus.route(6, x))}`);
+  const refused = (ch, device) => { try { bus.attach(ch, device); return false; } catch { return true; } };
+  map[2 * 13] = 6;
+  ok(refused(11, new PowerIc()) && refused(13, new PowerIc()) && refused(13, {}) && !bus.devices.has(13), 'a second device on a channel, of an address in use, or without an address on a shared index is refused');
+}
+
 export function lensUnits() {
   const bad = [];
   let checks = 0;
   const ok = (cond, what) => { checks++; if (!cond) bad.push(what); };
   try { deviceTests(ok); } catch (e) { bad.push(`device threw: ${e.stack}`); }
+  try { busTests(ok); } catch (e) { bad.push(`the shared serial controller threw: ${e.stack}`); }
   try { mcuTests(ok); } catch (e) { bad.push(`S-LENSMCU threw: ${e.stack}`); }
   return { checks, bad };
 }
@@ -176,6 +193,8 @@ export async function lensSession() {
   pl.open_session();
   const s = pl.session, lab = s.lab, L = s.lens, used = pl.stand_ins_in_use();
   ok(L !== null && ['H-DPCINIT', 'H-LENSINIT', 'S-LENSNAND', 'H-LENSON', 'S-LENSMCU'].every((x) => used.includes(x)) && !used.includes('S-LENS'), `the stand-ins name the native lens, not S-LENS: ${used.filter((x) => /LENS|DPC/.test(x))}`);
+  // (E144, E148: the power IC beside PER_SIO's other devices, on the controller index the IO expander's channel has too)
+  if (['E144', 'E148'].includes(MODEL)) ok(['S-PWRIC', 'S-PORTEXP', 'S-SMBCHARGER'].every((x) => used.includes(x)) && s.sio.channelsAt(s.sio.indices[11]).length === 2, `the power IC and the IO expander on one controller: ${JSON.stringify(s.sio.indices)}`);
   const names = L.mcu.frames.map(([n]) => n.slice(0, 5));
   ok(JSON.stringify(names.slice(0, START.length)) === JSON.stringify(START), `the lens's start, in the driver's order: ${JSON.stringify(names.slice(0, 16))}`);
   const intc = lab.nk.intc, irq = BOARD.lens.irq;

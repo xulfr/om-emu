@@ -565,7 +565,8 @@ the survey table.
   open loop spin); E129 with its card native ends in the date setting MENU cancels; E132's "Busy" was the industrial
   category update's request to CATEGORY_MAIN, a module queue E143's target table lacks (S-MODACK answers it and
   LOGGER_MAIN by `modack_queues`), its date setting has no Cancel and the clock is set. Open: the controller at its
-  registers; the channel map on the other bodies (E143's too); E144's charger (S-INTCHA) as an S-SIOIIC device; why
+  registers; the channel map on the other bodies (E143's too); E144's charger as an S-SIOIIC device (done 2026-12-24,
+  hle-gaps/4.7.md 4.7.58); why
   LOGGER_MAIN's unanswered request fills queue 6 (?; 2026-11-10, hle-gaps/4.3.md 4.3.2: the guard then named the last
   send's queue, I, and the stop no longer reproduces, X); the TG-5 frames' teal background (?).
 - **The E118 family** (findings 28 to 31): the board is ported. Since 2026-10-30 UI_IN's forward sites and the

@@ -18,7 +18,7 @@ export class RailError extends FirmwareError {}
 export const PWRIC_ADDRESS = 0x30, PWRIC_CHANNEL = 11;
 
 export class PowerIc {
-  constructor() { this.label = 'S-PWRIC'; this.regs = new Map(); }
+  constructor() { this.label = 'S-PWRIC'; this.address = PWRIC_ADDRESS; this.regs = new Map(); }
   fail(what) { throw new RailError(`S-PWRIC: ${what}: not what the driver's start does (src/lab/rails.mjs)`); }
   write(addr, data) {
     if (addr !== PWRIC_ADDRESS) this.fail(`a write to address 0x${addr.toString(16)}`);
@@ -29,15 +29,14 @@ export class PowerIc {
   status() { return { registers: Object.fromEntries([...this.regs].map(([r, v]) => [r.toString(16), v])) }; }
 }
 
-// s: the PlaySession, its deferred calls and PER_SIO's channel map set; f: fact rail_control {init, task,
-// sio_regs};
-// start(entry, label): starts the static task with that entry and gives its id. Returns {tid, chip}
+// s: the PlaySession, its deferred calls and PER_SIO's channel map set (H-SIOMAP), its S-SIOIIC bus up where the body has
+// sio_devices; f: fact rail_control {init, task, sio_regs}; start(entry, label): starts the static task with that entry
+// and gives its id. Returns {tid, chip}
 export function startRails(s, f, start) {
-  if (s.sio) throw new RailError('H-RAILSTART: S-SIOIIC serves this body\'s other devices already');
-  if (!s.sio_map) throw new RailError('H-RAILSTART: PER_SIO\'s channel map is not set (H-SIOMAP)');
+  if (!s.sio && !s.sio_map) throw new RailError('H-RAILSTART: PER_SIO\'s channel map is not set (H-SIOMAP)');
   const chip = new PowerIc(), { lab } = s, e0 = lab.kernel.errors.length;
-  s.sio = new SioBus(lab, [{ channel: PWRIC_CHANNEL, device: chip }]);
-  s.sio.bring_up(true);
+  if (s.sio) s.sio.attach(PWRIC_CHANNEL, chip);            // the bus of the body's own sio_devices (sio_bring_up)
+  else { s.sio = new SioBus(lab, [{ channel: PWRIC_CHANNEL, device: chip }]); s.sio.bring_up(true); }
   // the channel's controller index's registers, which PER_SIO's IIC configuration writes, allowed in the lab stub: on the
   // E144 family's board a row holds two pages, the channel's own and its port's
   const { pages } = indexPages(lab.sim, ...f.sio_regs, s.sio.indices[PWRIC_CHANNEL]);
