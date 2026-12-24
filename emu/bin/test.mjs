@@ -1148,6 +1148,14 @@ if (take("Interval Shooting (the SCPU's alarm channels)")) {
   [...is.bad, ...others.flatMap(([m, rc, lines]) => (rc === 0 ? [] : lines.map((l) => `${m}: ${l.trim()}`)))].forEach((x) => console.log('  ', x));
   bad += is.bad.length + others.filter(([, rc]) => rc !== 0).length;
 }
+// code a mod keeps in RAM past the main block (H-MODCODE) on E147 and E148, and the update's NAND on E148 (S-UPDNAND)
+if (take("a mod's own code in RAM")) {
+  const { modCodeSession } = await import('../test/test_modcode.mjs');
+  const r = await modCodeSession();
+  console.log(`code a mod keeps in RAM (H-MODCODE, S-UPDNAND) on E147 and E148: ${r.checks - r.bad.length}/${r.checks}`);
+  r.bad.forEach((x) => console.log('  ', x));
+  bad += r.bad.length;
+}
 // patch overlays (src/fw/patch.mjs, src/lab/patchaudit.mjs): the rules on synthetic blocks, then --patch and --main on
 // E143 through bin/debug.mjs, bin/play.mjs and bin/nav.mjs with a tiny patch file the test writes, and an om3-patch-2
 // file the test writes and its block as --main on E147, in a process of its own (the model is fixed when the lab is
@@ -3345,6 +3353,7 @@ if (take("test-pure's firmware-free halves")) {
   const { cores1Units } = await import('../test/test_cpu1.mjs');
   const { cicUnits } = await import('../test/test_raw.mjs');
   const { dspengUnits } = await import('../test/test_dspeng.mjs');
+  const { camrecordUnits } = await import('../test/test_camrecord.mjs');
   for (const [label, r] of [
     ['session call token units (host/session.mjs)', callTokenUnits()],
     ['S-CAMFE control plane units', camFeUnits()],
@@ -3362,6 +3371,7 @@ if (take("test-pure's firmware-free halves")) {
     ['interrupt routes against E143\'s bytes (src/fw/irqroute.mjs)', irqRouteFirmware()],
     ['the RAW codec\'s register file (S-CIC)', cicUnits()],
     ['the image engine\'s register file (S-DSPENG)', dspengUnits()],
+    ['camera records (refs/camrecord.mjs, bin/camrecord.mjs)', camrecordUnits()],
   ]) {
     console.log(`${label}: ${r.checks - r.bad.length}/${r.checks}`);
     parts(r);

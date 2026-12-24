@@ -174,6 +174,7 @@ import { siteTests } from '../test/test_site.mjs';
 import { audioUnits } from '../test/test_audio.mjs';
 import { audioHwUnits } from '../test/test_audiohw.mjs';
 import { patchUnits } from '../test/test_patch.mjs';
+import { camrecordUnits } from '../test/test_camrecord.mjs';
 import { sectionsUnits } from '../test/test_sections.mjs';
 import { resnandUnits } from '../test/test_resnand.mjs';
 import { nvramUnits } from '../test/test_nvram.mjs';
@@ -267,7 +268,7 @@ report('the live view\'s plane in a composite against its old form (vsccompose.m
 report('the frames a moving scene publishes (Player.scene_moved, PlaySession.scene_covered)', movedUnits());
 report('audio output and the shutter sound (src/lab/audio.mjs, S-SHUTTERSND)', await audioUnits());
 report('audio port, sound IC and sink (src/dev/audio.mjs, S-WM8946, src/lab/audiohw.mjs)', audioHwUnits());
-report('patch overlays: file shapes, digest-anchored runs, --main, block references, old bytes, overlaps, ranges, digests, the hook rule, the audit, H-PATCHTASK, H-PATCHFLUSH, a patched replay (src/fw/patch.mjs, src/lab/patchaudit.mjs)', patchUnits());
+report('patch overlays: file shapes, digest-anchored runs, --main, block references, old bytes, overlaps, ranges, digests, the hook rule, the audit, H-PATCHTASK, H-PATCHFLUSH, H-MODCODE, a patched replay (src/fw/patch.mjs, src/lab/patchaudit.mjs)', patchUnits());
 report('the boot\'s section loader: the rules, what the boot loads, the unloaded ranges in the machine (src/fw/sections.mjs, S-STALERAM)', await sectionsUnits());
 report('the resource tables\' NAND: blocks at their load addresses, the extract, the sound area builder, S-RESNAND (src/fw/nand.mjs)', await resnandUnits());
 report('S-NVRAM: bin/play.mjs\'s choice, the document, the record and its replay (host/nvram.mjs, src/lab/nvramdoc.mjs)', await nvramUnits());
@@ -388,6 +389,7 @@ if (runFacts) {
   report(`firmware facts (${fa.models} unpacked main blocks)`, fa);
 }
 report('MCP server: the protocol, the tools\' arguments, docs/mcp.md (bin/mcp.mjs)', await mcpUnits());
+report('camera records: the format, the log reader, the comparison and its controls (refs/camrecord.mjs, bin/camrecord.mjs)', camrecordUnits());
 const pu = purity();
 report('purity', { checks: pu.files, bad: pu.bad });
 console.log(bad ? `FAILED (${bad})` : 'all passed');
