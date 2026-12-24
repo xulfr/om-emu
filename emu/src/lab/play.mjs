@@ -4510,11 +4510,13 @@ export class PlaySession extends N.NavSession {
     if (want !== null) next.liveview = want;
     this.begin(`${String(this.steps.length).padStart(2, '0')}-S-SCENE`);
     this.scene = next;
-    if (next.liveview && !on0) this.scene_attach();
+    if (next.liveview && !on0) { this.lv_clip()?.begin(lab.lab_time()); this.scene_attach(); }
     else if (!next.liveview && on0) this.scene_blank();
     lab.harvest();
-    return this.end('S-SCENE', 'scene', [], [], { scene: SC.sceneReport(next), liveview: next.liveview });
+    return this.end('S-SCENE', 'scene', [], [], { scene: SC.sceneReport(next), liveview: next.liveview, ...(this.lv_clip() ? { clip: this.lv_clip().report(lab.lab_time()) } : {}) });
   }
+  // S-LVCLIP: the pictures in the drawn scene's place (lvclip.mjs), or null
+  lv_clip() { return this.lab.env.lvClip ?? null; }
   // S1 down: focus on the layer under the AF point (AF OK), or AF NG, or, where the release's S1 runs no AF (the camera
   // application's focus mode, camapp.mjs HALF_AF), nothing: the lens stays where it is; S2 down: a capture with the
   // exposure in use (on S-TAKEPIC's native route at the capture's start instead); REC down: a clip starts or ends.
@@ -4557,13 +4559,14 @@ export class PlaySession extends N.NavSession {
     const e = SC.exposureOf(sc), lab_ns = this.lab.lab_time();
     const cap = { n: sc.captures.length + 1, lab_ns, shutter_s: e.shutter_s, aperture: e.aperture, iso: e.iso, ev_offset: +e.ev_offset.toFixed(2), focus_m: sc.lens.focus_m, af: sc.af };
     sc.captures.push(cap);
-    const view = { scene: structuredClone({ ...sc, captures: [], clips: [] }), t: lab_ns / 1e9, frame_no: noise ?? this.scene.frame_no + 1, capture: cap };
+    const view = { scene: structuredClone({ ...sc, captures: [], clips: [] }), t: lab_ns / 1e9, frame_no: noise ?? this.scene.frame_no + 1, capture: cap, ...(this.lv_clip() ? { clip: this.lv_clip().index(lab_ns) } : {}) };
     this.capture_frame = this.scene_render(lab_ns / 1e9, sc);
     return view;
   }
   scene_render(t_s = this.lab.lab_time() / 1e9, sc = this.scene) {
-    const src = this.lv_frame();
+    const src = this.lv_frame(), clip = this.lv_clip();
     this.scene.frame_no += 1;
+    if (clip) return clip.render(clip.index(t_s * 1e9), src[0], src[1]);
     return SC.renderFrame(sc, src[0], src[1], t_s, this.scene.frame_no);
   }
   // The size of S-SCENE's live-view frame: the whole 4:3 sensor where the firmware's own area places it (lvarea.mjs), else
@@ -4584,7 +4587,8 @@ export class PlaySession extends N.NavSession {
   // The live view's step and its time (s): a moving scene is rendered once per 1/15 s of lab time, at the step's
   // start (so the subjects of subject.mjs are where the shown frame has them); a still one at step 0, now.
   scene_step() {
-    const sc = this.scene, now = this.lab.lab_time();
+    const sc = this.scene, now = this.lab.lab_time(), clip = this.lv_clip();
+    if (clip) return { step: clip.index(now), t: now / 1e9 };
     if (!sc.layers.some((l) => l.speed)) return { step: 0, t: now / 1e9 };
     const step = Math.floor(now / SCENE_STEP_NS);
     return { step, t: (step * SCENE_STEP_NS) / 1e9 };
@@ -4790,7 +4794,7 @@ export class PlaySession extends N.NavSession {
     if (!view) return this.black_frame([w, h]);
     const src = this.lv_frame(), full = Math.max(w, 2 * Math.round(h * src[0] / src[1] / 2));
     const x = (full - w) >> 2 << 1;
-    const [, , rows] = SC.renderFrame(view.scene, full, h, view.t, view.frame_no);
+    const [, , rows] = view.clip !== undefined ? this.lv_clip().render(view.clip, full, h) : SC.renderFrame(view.scene, full, h, view.t, view.frame_no);
     return [w, h, full === w ? rows : rows.map((r) => r.subarray(2 * x, 2 * (x + w)))];
   }
   black_frame([w, h] = this.lv_frame()) {

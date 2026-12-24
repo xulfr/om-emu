@@ -153,16 +153,16 @@ export function resetInterp() {
   cacheMisses = 0;
   setSmcHook(invalidateChunk);
 }
-// The bus window remap (bus.mjs onRemap, a valid CPU store to 0x98100058): the decode-cache slots of window pcs hold
+// The bus window remap (bus.mjs onRemap, a valid CPU store to 0x98100058; from: the first window's address): the decode-cache slots of window pcs hold
 // the old segment's bytes and go (a slot is found by pc alone, not by physical page; breakpoints need nothing, as
 // this interpreter checks them per instruction). The next boundary looks (S.kick). check_perf's mutants: 6 keeps the slots at every remap, 9 when the window maps
 // back to a segment it showed before (the reset segment 0x17 included).
 let SEGS = new Set([0x17]);
-export function windowRemapped(seg) {
+export function windowRemapped(seg, from = 0xB8000000) {
   const back = SEGS.has(seg);
   SEGS.add(seg);
   if (!(MUT === 6 || (MUT === 9 && back))) {
-    for (let i = 0; i < ctag.length; i++) { const pc = ctag[i] >>> 0; if (pc >= 0xB8000000 && pc < 0xC0000000) dropSlot(i); }
+    for (let i = 0; i < ctag.length; i++) { const pc = ctag[i] >>> 0; if (pc >= from && pc < 0xC0000000) dropSlot(i); }
   }
   S.kick = true;
 }

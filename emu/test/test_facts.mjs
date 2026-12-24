@@ -58,7 +58,7 @@ import { imageBase, funcMovie, movieSecond, ipiTables, resLoader, readFacts, rea
   TOUCH_TASK_QUEUE_E143, TP_FLAG_E143, WATCHDOG_E143, CBS_E143, LENS_ZOOM_TABLE_E143, LENS_APERTURE_E143, LENS_FOCUS_E143, AE_PLAN_E143, AE_PLAN_FIELDS_E143, ANIMATION_END_E143, aePlanCommit, exifShot, lensWords, lensAperture, lensFocus, aePlan, animationEnd, STORAGE_E143, RECORDER_E143, DCF_COUNTS_E143, ERASE_E143, MEDIA_STATUS_E143, MOUNT_STATE_E143, SIO_E143, LENS_DRIVER_E143, POWER_OFF_E143, POWER_LATER_E143, MODE_DIAL_E143,
   PIC_SIZES_E143, PROP_STORE_E143, CTORS_E143, REC_FILE_E143, REC_IMAGE_E143, recImage, recFileQueue, recFileInline, recHeader, recFileFrame, strobeCharge, KCB0_E143, SECTIONS_E143,
   TAKE_REQUESTS_E143, takeRequests, TAKE_COMPLETE_E143, takeComplete, AF_RESULT_E143, afResult, HALF_AF_E143, halfAf, TAKE_FREE_E143, takeFree, MOVIE_FRAMES_E143, movieFrames, MOVIE_LEFT_E143, movieLeft, OLYQEWR_E143, TAKE_EXPOSURE_E143, takeExposure, TAKE_SHOT_E143, takeShot,
-  TAKE_FILLS_E143, takeFills, mmBank0, lvBank, throughApi, AD_E143, TOUCH_E143, OLYTASS_E143, touchWake } from '../src/fw/facts.mjs';
+  TAKE_FILLS_E143, takeFills, mmBank0, lvBank, busWindow, throughApi, AD_E143, TOUCH_E143, OLYTASS_E143, touchWake } from '../src/fw/facts.mjs';
 import { loadAddress } from '../src/lab/resources.mjs';
 import { imageView, ImageRangeError } from '../src/fw/image.mjs';
 import { expandImage } from '../src/fw/expand.mjs';
@@ -1293,6 +1293,13 @@ const LV_BANK_FOUND = Object.fromEntries([['E143 E146 E147', 0x98D4D800, [5568, 
   ['E144 E148 E137 E142 E140 E145', 0xDEC39800, [1920, 1080]], ['E133 E130', 0xBE33D3C0, [1920, 1080]], ['E129', 0xBE2AB3C0, [1920, 1080]],
   ['E132', 0xBE2773C0, [1920, 1080]], ['E118 E120', 0xBE47D3C0, [1920, 1080]], ['E122', 0xAE47D3C0, [1920, 1080]]]
   .flatMap(([codes, base, area]) => codes.split(' ').map((c) => [c, { base, size: 2 * area[0] * area[1], count: 5, area }])));
+// The CPU's bus windows in the E144 family's form (board.bus_window, bus_window; src/fw/facts.mjs busWindow): the map,
+// the restore and where the cache flush returns to in them (D, each read in the disassembly on E148; X: the map run on
+// E148, E144 and E139 shows the live-view bank, test/test_lvclip.mjs)
+const BUS_WINDOW_FOUND = {
+  E122: [0x5005CEFD, 0x5005D0AE], E125: [0x5004786F, 0x50047B68], E129: [null, 0x5004646D], E130: [null, 0x50044D0A], E132: [null, 0x50046449], E133: [null, 0x5004509D],
+  E134: [0x5004900A, 0x500492FD], E137: [0x50043614, 0x500437CC], E139: [0x50049864, 0x50049B57], E140: [0x500466F9, 0x500468B1], E142: [0x50047126, 0x500472DE],
+  E144: [0x500483A1, 0x50048559], E145: [0x50046879, 0x50046A31], E148: [0x50049125, 0x500492DD], E143: null, E146: null, E147: null, E118: null, E120: null };
 // The through-image API of the kind-2 bodies, the display state it fills and its request's layout (display.through;
 // src/fw/facts.mjs throughApi; X: each body's live view on through it leaves the request's start in the state's first
 // word, test/test_k2lv.mjs). The map had the state unplaced on E134 and E145 and the API on E145, E129 and E132 at the
@@ -1586,7 +1593,7 @@ const E143_FACTS = {
   touch_panel: { driver: true }, lens: { mount: true, focal: null, ...LENS_PARTS_FOUND.E143 }, ae_plan: AE_PLAN_FIELDS_E143, gui_events: { animation_end: ANIMATION_END_E143 }, iic: { waits: IIC_FOUND.E143 }, touch_api: { open: TP_OPEN_FOUND.E143 }, shooting: { start: 0x50AE1124, end: 0x50AD7E8A, auto_through: 0x50ABD373 },
   func_direct: { run: 0x51068E37, id: { sp: 28 } }, func_movie: MOVIE_FOUND.E143,
   broker: { init: 0x502A48B6 }, card: { shots_query: SHOTS_FOUND.E143, detect: { table: DETECT_FOUND.E143[0], drives: DETECT_FOUND.E143[1] }, movie_rate: null, slots: SLOTS_FOUND.E143 },
-  boot: { key: 0xA32DAB30, stage: 0xA32DF1F4 }, sections: SECTIONS_E143, mm_init: null, dpc: { init: 0x50050279 }, adc: AD_E143, sio: SIO_E143, storage: STORAGE_E143, recorder: RECORDER_E143, dcf: { counts: DCF_COUNTS_E143 }, erase: ERASE_E143, media_status: MEDIA_STATUS_E143, mount_state: MOUNT_STATE_E143, power_off: { usb_disconnect: 0x510617BD }, gui: E143_GUI, recview: RECVIEW_FOUND.E143, touch_int: null,
+  boot: { key: 0xA32DAB30, stage: 0xA32DF1F4 }, sections: SECTIONS_E143, mm_init: null, dpc: { init: 0x50050279 }, adc: AD_E143, sio: SIO_E143, storage: STORAGE_E143, recorder: RECORDER_E143, dcf: { counts: DCF_COUNTS_E143 }, erase: ERASE_E143, media_status: MEDIA_STATUS_E143, mount_state: MOUNT_STATE_E143, power_off: { usb_disconnect: 0x510617BD }, gui: E143_GUI, bus_window: null, recview: RECVIEW_FOUND.E143, touch_int: null,
   cbs: CBS_FOUND.E143, mode_dial: MODE_DIAL_FOUND.E143, prop_store: PROP_STORE_FOUND.E143, ctors: CTORS_E143,
   hdmi: { calib: null }, strobe_charge: STROBE_CHARGE_FOUND.E143, pic_sizes: PIC_SIZES_FOUND.E143,
 };
@@ -2394,6 +2401,17 @@ export function factsTests() {
         const at = 0x3EBFA1, refused = (o, value) => { const x = img.slice(at, at + 0x40); x[o] = value; try { return JSON.stringify(lvBank(x)); } catch (e) { return e.message; } };
         ok(same(lvBank(img.slice(at, at + 0x40)), LV_BANK_FOUND.E144) && /for 1921 x 1080 pixels/.test(refused(8, 0x81)) && /^lvBank: 0 constructions/.test(refused(42, 0x0B)),
           `${code} control: lvBank on its construction alone, the width 1921, bank 0x0b: ${refused(8, 0x81)}; ${refused(42, 0x0B)}`);
+      }
+    }
+    if (Object.hasOwn(BUS_WINDOW_FOUND, code)) {
+      const w = BUS_WINDOW_FOUND[code], g = got.bus_window;
+      ok((w === null ? g === null && got.board.bus_window === undefined : g && g.map === w[0] && g.restore === w[1] && g.state === w[1] - 16 && g.flushes.length === (w[0] === null ? 1 : 2) && got.board.bus_window === 'halves')
+        && (!FACTS[code] || (same(FACTS[code].bus_window, g) && FACTS[code].board.bus_window === got.board.bus_window)), `${code}: bus_window ${hx(g)}, found ${hx(w)}, ports.mjs ${hx(FACTS[code]?.bus_window)}`);
+      if (code === 'E148') {
+        const cut = img.slice(), at = 0x49294;                                    // the map's first store of the pair
+        cut[at] ^= 1;
+        let why = null; try { busWindow(cut); } catch (e) { why = e.message; }
+        ok(/^busWindow: 2 reads and 1 writes/.test(why ?? ''), `${code} control: with one store moved: ${why}`);
       }
     }
     if (Object.hasOwn(THROUGH_FOUND, code)) {

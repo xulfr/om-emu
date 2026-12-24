@@ -32,29 +32,37 @@ const u32 = (b, o) => (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >
 
 export class SubjectBench {
   // env: { rom, createHash } (checks/lib/env.mjs loadImage); user: the cell [column, row] of the user's AF target
-  constructor(env, { lens = {}, user = [5, 5] } = {}) {
+  // lab: a session's lab to run in (its RAM as the session's program left it) instead of a machine of its own; gate
+  // 'scene' (S-CAFGATE and S-CAFPUT answer from the scene) or 'firmware': whatever the code in memory does, so that a
+  // program that answers the gate and puts the point itself, a card's bird detector, is what is tested. The scene's
+  // subject is then only what the lens sees (S-CAFRANGE)
+  constructor(env, { lens = {}, user = [5, 5], lab: shared = null, gate = 'scene' } = {}) {
+    if (!['scene', 'firmware'].includes(gate)) throw new RangeError(`the gate ${JSON.stringify(gate)}: want scene or firmware`);
+    this.gate = gate;
     try { this.f = cafTargets(env.rom); } catch (e) { throw new CafError(`C-AF: ${e.message}`); }
     if (!this.f) throw new CafError('C-AF: this firmware does not choose its AF area in the form the rule reads (src/fw/facts.mjs cafTargets)');
     if (!(Array.isArray(user) && user.length === 2 && user.every((v) => Number.isInteger(v) && v >= 0 && v < GRID))) throw new RangeError(`the user's AF target ${JSON.stringify(user)}: want a column and a row, 0..${GRID - 1}`);
     this.optics = optics(lens);
-    this.drive = new CafBench(env, { depth: this.optics.depth });
+    this.drive = new CafBench(env, { depth: this.optics.depth, lab: shared });
     this.lab = this.drive.lab;
     this.stand_ins = new Set();
     this.scene = null;
     this.asked = 0;
-    const { f, lab } = this, stub = (fn, name, value) => lab.hook(fn, (h, r) => { this.stand_ins.add(name); h.finish(r, { d0: value() >>> 0 }); }, name);
-    stub(f.gate, 'S-CAFGATE', () => { this.asked++; return this._offer(); });
+    const { f, lab } = this, stub = (fn, name, value) => this.drive.stub(fn, (h, r) => { this.stand_ins.add(name); h.finish(r, { d0: value() >>> 0 }); }, name);
+    this.drive.stub(f.gateway, (h, r) => { this.asked++; h.sim.run([], true); }, 'obs-cafgate', true);
+    if (gate === 'scene') stub(f.gate, 'S-CAFGATE', () => this._offer());
     stub(f.range_start, 'S-CAFRANGE', () => 0);
     stub(f.sensor, 'S-CAFRANGE', () => 0);
     stub(f.range, 'S-CAFRANGE', () => { this.ranges++; return 0; });
-    const n = this._call(f.number, { d0: user[0], d1: user[1] }).d0 & 0xffff;
+    const n = this.drive.within(() => this._call(f.number, { d0: user[0], d1: user[1] })).d0 & 0xffff;
     lab.sim.write(f.state.user, Uint8Array.of(n & 0xff, n >> 8));
     this.stand_ins.add('S-CAFUSER');
   }
   close() { this.drive.close(); }
   // C-AF starts on what the scene has now. scene: {background, the distance in mm; subject: null or {x, y, w, h, mm,
   // parts: [{x, y, w, h}]}, the box's middle and size in the 640 x 480 frame}; mode: a MODES name; level: C-AF Sensitivity
-  start(scene, { mode = 'start', level = 0 } = {}) {
+  start(scene, how = {}) { return this.drive.within(() => this._start(scene, how)); }
+  _start(scene, { mode = 'start', level = 0 }) {
     if (!(mode in MODES)) throw new RangeError(`the choice ${mode}: want ${Object.keys(MODES).join(' or ')}`);
     if (!LEVELS.includes(level)) throw new RangeError(`C-AF Sensitivity ${level}: want -2..2`);
     this._scene(scene);
@@ -75,7 +83,8 @@ export class SubjectBench {
   // Returns {ranged, the area the frame was focused with; seen, what its middle saw; mixed, whether another of its cells
   // saw the other thing, so that a camera's own pick among them could differ (null where the body keeps no cells); mm; measured, lens, drive (pulses), status,
   // name, of caf.mjs's frame; area, the next frame's; asked, how often the firmware asked for a subject; point}
-  frame(ms, scene) {
+  frame(ms, scene) { return this.drive.within(() => this._frame(ms, scene)); }
+  _frame(ms, scene) {
     if (this.mode === undefined) throw new CafError('C-AF: a frame before start()');
     this._scene(scene);
     const { lab } = this, shot = new Uint8Array(0x100);
@@ -130,7 +139,7 @@ export class SubjectBench {
   // the AF point in force: {kind (10 body, 11 and 12 its parts, 4 the tracked target, others the user's), x, y, w, h}
   _point() {
     const { f, lab } = this, k = u32(this._read(f.state.kind, 4), 0), p = this._u8(f.state.part);
-    if (f.setters_bare && k === 7 && p < 3) {
+    if (this.gate === 'scene' && f.setters_bare && k === 7 && p < 3) {
       this.stand_ins.add('S-CAFPUT');
       const was = this._read(f.state.track, SLOT);
       lab.sim.write(f.state.track, this._read(f.state.slots[p], SLOT));

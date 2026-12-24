@@ -3072,6 +3072,17 @@ if (take("continuous AF on a made-up scene")) {
   rs.filter(([, r]) => r.status !== 0).forEach(([m, r]) => console.log(`${m}: ${(r.stdout + r.stderr).trim()}`));
   bad += cu.bad.length + rs.filter(([, r]) => r.status !== 0).length;
 }
+// pictures as the live view and the card that reads them (test_lvclip.mjs; docs/hle-gaps/4.2.md 4.2.12), the same way
+if (take("pictures as the live view")) {
+  const { lvClipUnits } = await import('../test/test_lvclip.mjs');
+  const run = async (model) => [model, await spawnPool(process.execPath, [new URL('../test/test_lvclip.mjs', import.meta.url).pathname, '--session'], { env: { ...process.env, OM_EMU_MODEL: model } })];
+  const runs = Promise.all(['E148', 'E144', 'E139'].map(run));
+  const lu = lvClipUnits(), rs = await runs;
+  console.log(`pictures as the live view: units ${lu.checks - lu.bad.length}/${lu.checks}; ${rs.map(([m, r]) => `${m} ${r.status === 0 ? 'ok' : 'FAILED'}`).join(', ')}`);
+  lu.bad.forEach((x) => console.log('  ', x));
+  rs.filter(([, r]) => r.status !== 0).forEach(([m, r]) => console.log(`${m}: ${(r.stdout + r.stderr).trim()}`));
+  bad += lu.bad.length + rs.filter(([, r]) => r.status !== 0).length;
+}
 // the SCPU's Cortex-M4 core: hand-written vectors, QEMU's recorded vectors, the SCPU image from its reset vector
 if (take("Cortex-M4 core")) {
   const { m4Units, m4Vectors, m4Firmware } = await import('../test/test_m4.mjs');

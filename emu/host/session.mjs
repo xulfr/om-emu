@@ -23,7 +23,8 @@
 //   (src/lab/strict.mjs; absent: OM_STRICT), cpuFaults 'lenient'|'strict'|'report' (src/core/cpufaults.mjs; lenient,
 //   the default, gives the summary's cpu_faults), creativeDial K, held [KEY...] (keys held down at power-on, released once
 //   the start is done: H-STARTKEY reads MENU's), a15 'auto'|'off'|'on' and device 'tft'|'evf' (play's --a15
-//   and --device), hdmi 'off'|'on' (play's --hdmi: the HDMI port, off by default; the hdmi: and shot:hdmi: tokens need it), c3d 'stand-in'|'native' (play's --c3d: the camera's own C3D drawing, src/lab/c3dtasks.mjs; reads the .BIN), rotate 'auto'|'off'|'on' (play's --rotate: PER_ROTATE natively, H-ROTINIT; auto, the default, on where the body
+//   and --device), hdmi 'off'|'on' (play's --hdmi: the HDMI port, off by default; the hdmi: and shot:hdmi: tokens need it), lvClip DIR|FILE or {dir | frames: [{width, height, rgb}], fps, end: 'hold'|'loop'} (pictures as
+//   the live view from scene:on, S-LVCLIP: src/lab/lvclip.mjs), c3d 'stand-in'|'native' (play's --c3d: the camera's own C3D drawing, src/lab/c3dtasks.mjs; reads the .BIN), rotate 'auto'|'off'|'on' (play's --rotate: PER_ROTATE natively, H-ROTINIT; auto, the default, on where the body
 //   has it: E143, E146, E147), cpu2 'auto'|'stand-in'|'native', camapp 'auto'|'1'|'2'|'3' (auto, the default: 3 on E143, 1 elsewhere), playNative 'auto'|'on'|'off'
 //   (play's --cpu2, --camapp and --play-native), irq 'any' (play's --irq, interrupt acceptance at every instruction
 //   boundary PSW allows; the TB-layout look model, tb, was removed on 2026-12-14),
@@ -81,6 +82,7 @@ import { UsageError, intValue } from '../checks/lib/args.mjs';
 import { readPhoto, photoValue, PhotoRefused, NAME as PHOTO_NAME } from './photosettings.mjs';
 
 export const PRESS_MS = 150, HOLD_MS = 2000, SETTLE_MS = 600, DIAL_MAX = 8, READ_MAX = 0x10000;
+export const CAF_BACKGROUND = 5000;     // mm: what the lens of a caf: step sees outside its subject
 export const DRAG_MS = 300;             // touch:X,Y-X2,Y2's time on the panel, a move each WAIT_SLICE_MS of it
 export const HITS_PER_STEP = 100;      // a record's hits: the first this many, the rest counted (hits_dropped)
 // trace:PC:stack=N's bound (src/debug/live.mjs STACK_WORDS_MAX, which the live route checks); dump:'s, in bytes (the
@@ -147,7 +149,7 @@ const PLAY_TOKEN = /^(?:(?:WAIT|WAIT_UNTIL|EV|SET|CLOCK|GET|XCALL|WINDOWS):\S+|O
 // play's tokens that are harness inputs, not the camera's (the summary lists them): a GUI event posted, a setting
 // set through its native setter, the clock set, a native call of the lab's
 const HARNESS_TOKEN = /^(?:EV:|SET:|CLOCK:|XCALL:|OPEN$|CLOSE$)/;
-const RESERVED = ['wait', 'hold', 'tilt', 'touch', 'scene', 'usb', 'hdmi', 'switch', 'restart', 'shot', 'read', 'dump', 'write', 'call', 'setting', 'photo', 'exif', 'expect', 'core', 'trace', 'break', 'resume'];
+const RESERVED = ['caf', 'wait', 'hold', 'tilt', 'touch', 'scene', 'usb', 'hdmi', 'switch', 'restart', 'shot', 'read', 'dump', 'write', 'call', 'setting', 'photo', 'exif', 'expect', 'core', 'trace', 'break', 'resume'];
 // a setting as a token gives it: an id (decimal or 0x) or a name of the firmware's own (MODE_MOVIE), resolved per body
 // by openSession (src/fw/setnames.mjs; the names read from the user's firmware, host/setnames.mjs)
 const SETTING = '(?:\\d+|0x[0-9a-fA-F]+|[A-Z][A-Z0-9_]*)';
@@ -241,6 +243,12 @@ export function parseToken(t) {
   if (/^touch(?::|$)/.test(t)) throw new TokenError(`${t}: touch:X,Y[:MS], touch:X,Y-X2,Y2[:MS] or touch:down|move|up:X,Y (pixels of the TFT panel)`);
   if ((m = /^scene:(.+)$/.exec(t))) return step('scene', { change: sceneChange(t, m[1]) });
   if (/^scene(?::|$)/.test(t)) throw new TokenError(`${t}: ${SCENE_FORMS}`);
+  // caf:start[:SUBJECT], caf:frame[:SUBJECT]: C-AF's own code on what the lens sees (src/lab/cafsubject.mjs)
+  if ((m = /^caf:(start|frame)(?::(\d+),(\d+),(\d+)x(\d+),(\d+))?$/.exec(t))) {
+    const [x, y, w, h, mm] = m.slice(2).map(Number);
+    return step('caf', { action: m[1], subject: m[2] === undefined ? null : { x, y, w, h, mm } });
+  }
+  if (/^caf(?::|$)/.test(t)) throw new TokenError(`${t}: caf:start or caf:frame, with :X,Y,WxH,MM where the lens sees a subject (its middle and size in 640 x 480, its distance)`);
   if ((m = /^(usb|hdmi):(plug|unplug)$/.exec(t))) return step('cable', { port: m[1], action: m[2] });
   if ((m = /^(usb|hdmi)(?::|$)/.exec(t))) throw new TokenError(`${t}: ${m[1]}:plug or ${m[1]}:unplug`);
   if ((m = /^restart(?::card=(.+))?$/.exec(t))) return step('restart', { card: m[1] ?? null });
@@ -316,7 +324,7 @@ export function parseToken(t) {
     return step('dial', { id: m[1], detents: n });
   }
   if (new RegExp(`^${ID}$`).test(t)) return step('press', { id: t });
-  throw new TokenError(`${t}: not a token (keys and KEY:down|up, hold:KEY[:MS], DIAL:+N|-N, wait:MS, tilt:roll=R[,pitch=P], touch:X,Y[:MS]|X,Y-X2,Y2[:MS]|down:X,Y|move:X,Y|up:X,Y, scene:on|off|KEY=VALUE[,..], usb:plug|unplug, hdmi:plug|unplug, play's WAIT:/EV:/SET:/... tokens, switch:ID=V|+N|-N, power:off, restart[:card=FILE], card:out|in[:2], card:in:2:size=GIB, shot:[hdmi:]FILE.png, read:ADDR:LEN, dump:ADDR:LEN:FILE, write:ADDR=HEX, call:FN[:d0=..,mdr=..,entry=..,stop=..], call:@FILE, setting:ID|NAME, photo[:steps], card-ls, card-get:DOS=LOCAL, exif:DOS, expect:..., trace:PC[@CORE][,PC..][:stack=N]|mem:ADDR:LEN[:r|w|rw]|off, break:..., resume, core:N)`);
+  throw new TokenError(`${t}: not a token (keys and KEY:down|up, hold:KEY[:MS], DIAL:+N|-N, wait:MS, tilt:roll=R[,pitch=P], touch:X,Y[:MS]|X,Y-X2,Y2[:MS]|down:X,Y|move:X,Y|up:X,Y, scene:on|off|KEY=VALUE[,..], caf:start|frame[:X,Y,WxH,MM], usb:plug|unplug, hdmi:plug|unplug, play's WAIT:/EV:/SET:/... tokens, switch:ID=V|+N|-N, power:off, restart[:card=FILE], card:out|in[:2], card:in:2:size=GIB, shot:[hdmi:]FILE.png, read:ADDR:LEN, dump:ADDR:LEN:FILE, write:ADDR=HEX, call:FN[:d0=..,mdr=..,entry=..,stop=..], call:@FILE, setting:ID|NAME, photo[:steps], card-ls, card-get:DOS=LOCAL, exif:DOS, expect:..., trace:PC[@CORE][,PC..][:stack=N]|mem:ADDR:LEN[:r|w|rw]|off, break:..., resume, core:N)`);
 }
 // A call:@FILE token's request: the file's text (name: the file, for the refusals) as a JSON object of the call op's
 // fields (CALL_FILE_KEYS; src/debug/call.mjs checks their values), else TokenError
@@ -476,6 +484,7 @@ export async function openSession(o = {}) {
   const { REC_FILE_E143 } = await import('../src/fw/facts-const.mjs');
   const { nvramUnsupported } = await import('../src/lab/menu.mjs');
   const { LabError, ValueError } = await import('../src/lab/errors.mjs');
+  const { SubjectBench } = await import('../src/lab/cafsubject.mjs');
   const { memoryCard, SdCard, cardSectors } = await import('../src/lab/sdcard.mjs');
   const { cardPut, withCardFiles, CardFsError } = await import('../src/lab/cardfs.mjs');
   const { openVolume } = await import('../refs/volume.mjs');
@@ -596,6 +605,19 @@ export async function openSession(o = {}) {
     faultCounts = now;
     if (Object.keys(d).length) rec.cpu_faults = d;
   };
+  // the pictures shown as the live view (S-LVCLIP), read before anything runs
+  let lvClip = null;
+  if (o.lvClip) {
+    const { LvClip } = await import('../src/lab/lvclip.mjs');
+    const { frames, dir, fps, end } = typeof o.lvClip === 'string' ? { dir: o.lvClip } : o.lvClip;
+    let pictures = frames;
+    if (!pictures) { try { pictures = (await import('./pictures.mjs')).readPictures(dir); } catch (e) { throw new SessionRefused(`--lv-clip: ${e.message}`); } }
+    try { lvClip = new LvClip({ frames: pictures, ...(fps !== undefined ? { fps } : {}), ...(end !== undefined ? { end } : {}) }); } catch (e) {
+      if (!(e instanceof RangeError)) throw e;
+      throw new TokenError(e.message);
+    }
+    say(`live view: ${pictures.length} picture${pictures.length === 1 ? '' : 's'} at ${lvClip.fps} a second from scene:on, then ${lvClip.end === 'loop' ? 'again from the first' : 'the last one stays'} (S-LVCLIP; not a sensor image)`);
+  }
   const nandArg = o.nand ?? 'extract';
   if (!['extract', 'bin'].includes(nandArg)) throw new TokenError(`--nand ${nandArg}: extract or bin`);
   const irqArg = o.irq ?? 'any';
@@ -686,7 +708,7 @@ export async function openSession(o = {}) {
   if (!timeOpt) say('time: lab (the lab clock moves only by the lab\'s doorbells; machine-owned time, src/dev/sched.mjs, is the default)');
   else if (insnNs !== null) say(`time: machine at ${timeOpt.nsPerInsn} ns per instruction of every core (--insn-ns; A-INSNTIME, A-CORETIME; src/dev/sched.mjs)`);
   const baseEnv = { rom, resBlock, nand: nandArg === 'bin' || c3dArg === 'native' ? await E.loadNandBin(c3dArg === 'native') : E.loadNand(), createHash: E.createHash, ...E.scpuEnv(),
-    ...(fw ? { patch: fw.summary, patchRanges: fw.changed, stockRom: E.loadImage() } : {}), loaded: o.loaded ?? 'auto', cpuFaults: cpuFaultsArg, ...(secReady ? { secReady } : {}), ...(strictLog ? { strict: strictLog } : { strict: 'off' }),
+    ...(fw ? { patch: fw.summary, patchRanges: fw.changed, stockRom: E.loadImage() } : {}), loaded: o.loaded ?? 'auto', cpuFaults: cpuFaultsArg, ...(lvClip ? { lvClip } : {}), ...(secReady ? { secReady } : {}), ...(strictLog ? { strict: strictLog } : { strict: 'off' }),
     deflate: (b, level) => new Uint8Array(zlib.deflateSync(b, { level })), inflate: (b) => new Uint8Array(zlib.inflateSync(b)),
     wallClock: () => Number(process.hrtime.bigint()) / 1e9, debugHost: { holdStop: (r) => holdStop(r), settingNames: () => settingNames(MODEL) },
     onFrame: (w, h, raw, meta) => { frame = { w, h, raw: raw.slice(), sha16: meta.sha16, device: meta.device }; }, onAudio: () => {} };
@@ -694,6 +716,7 @@ export async function openSession(o = {}) {
     ...(out ? { logSink: (name, text) => { const f = path.join(out, `session-${k}${name.slice('session'.length)}`); if (name.endsWith('.jsonl')) fs.appendFileSync(f, text); else fs.writeFileSync(f, text); } } : {}) });
 
   const records = [], pokes = [], harness = [], calls = [], errors = [], standins = new Set();
+  let caf = null;                            // caf: tokens' bench, and the session it runs in
   let pl = null, failed = null, tasks = new Set(), audit = null, closed = false, lastFrameError = null;
   // traces and stops: the armed sets (run-time pcs, ranges {addr, len, kind}), the arming steps, the hits' totals; the
   // record whose inputs run now (a stop ends it, resume's takes over), the stop held now and the one the run ended at,
@@ -891,15 +914,32 @@ export async function openSession(o = {}) {
         if (!pl?.session) throw new SessionRefused(`no session (${pl?.phase ?? 'none'})`);
         const [w, h, raw] = pl.session.hdmi_frame(), file = local(st.file);
         writeLocal(file, pngRaw(w, h, raw));
-        Object.assign(rec, { file, size: [w, h], device: 'hdmi', source: frameSource('hdmi', !!pl.scene_used), sha16: createHash('sha256').update(raw).digest('hex').slice(0, 16) });
+        Object.assign(rec, { file, size: [w, h], device: 'hdmi', source: frameSource('hdmi', !!pl.scene_used, !!lvClip), sha16: createHash('sha256').update(raw).digest('hex').slice(0, 16) });
       } else if (st.kind === 'shot') {
+        // S-LVCLIP: composed again, so that what the session's program drew in the picture shows (nothing else would
+        // publish a frame for it: no GUI step, no new picture)
+        if (lvClip && !held && pl?.session?.scene?.liveview) pl.publish_frame();
         if (!frame) throw new SessionRefused('no frame published yet in this session');
         const file = local(st.file);
         writeLocal(file, pngRaw(frame.w, frame.h, frame.raw));
         rec.file = file;
         rec.size = [frame.w, frame.h];
         rec.device = frame.device;
-        rec.source = frameSource(frame.device, !!pl.scene_used);     // what the picture is, in words (src/lab/sources.mjs)
+        rec.source = frameSource(frame.device, !!pl.scene_used, !!lvClip);     // what the picture is, in words (src/lab/sources.mjs)
+      } else if (st.kind === 'caf') {
+        // C-AF on the session's own memory: whatever its program put behind the gate answers (gate 'firmware')
+        const lab = pl?.session?.lab;
+        if (!lab) throw new SessionRefused(`no session (${pl?.phase ?? 'none'})`);
+        if (held) throw new SessionRefused(`${st.text}: not at a debug stop; resume first`);
+        const scene = { background: CAF_BACKGROUND, subject: st.subject };
+        try {
+          if (st.action === 'start') { caf = { lab, bench: new SubjectBench({ rom: lab.image, createHash: E.createHash }, { lab, gate: 'firmware' }), t0: null }; rec.caf = caf.bench.start(scene); caf.t0 = lab.lab_time(); }
+          else {
+            if (caf?.lab !== lab) throw new SessionRefused(`${st.text}: caf:start first`);
+            rec.caf = caf.bench.frame((lab.lab_time() - caf.t0) / 1e6, scene);
+          }
+        } catch (e) { if (e instanceof RangeError) throw new SessionRefused(`${st.text}: ${e.message}`); throw e; }
+        for (const k of [...caf.bench.stand_ins, 'S-CAFLENS', 'S-CAFTIME', 'H-CAFCYCLE']) standins.add(k);
       } else if (st.kind === 'photo') rec.photo = photo(st.steps);
       else if (st.kind === 'dump') dump(st, rec);
       else if (st.kind === 'card-ls') rec.card = listing();
@@ -917,7 +957,7 @@ export async function openSession(o = {}) {
         const e = st.expect;
         let read = null;                           // what expect:setting: read, for its record
         const why = expectFails(e, { gui: pl?.session ? (pl.publish_status(), pl.status_doc.gui_name ?? null) : null, mem: memHex,
-          photo, card: (p) => find(p), exif: (p) => exifOf(p)?.fields ?? null, standins: pl ? pl.stand_ins_in_use() : [],
+          photo, card: (p) => find(p), exif: (p) => exifOf(p)?.fields ?? null, standins: pl ? [...new Set([...pl.stand_ins_in_use(), ...(caf !== null ? standins : [])])] : [],
           setting: (v) => (read = debugOp('setting', { setting: v }).setting) });
         if (e.what === 'setting') rec.setting = { id: e.id, name: e.name, ...(read ? { value: read.value, value_name: read.value_name ?? null } : {}) };
         rec.expect = e.what;

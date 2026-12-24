@@ -1118,7 +1118,7 @@ export class MenuLab extends T.TextDisplayLab {
   // patch_flushes by its return address)
   _k_cflush(hle, r) {
     const k = disasm(r.mdr);
-    if (k !== K_CFLUSH_RETURN && !knob('cflush_returns', []).includes(k) && !(this.env.nvram && STORE_SAVE_CFLUSH_RETURN !== null && k === STORE_SAVE_CFLUSH_RETURN)) {
+    if (k !== K_CFLUSH_RETURN && !knob('cflush_returns', []).includes(k) && !fact('bus_window', null)?.flushes.includes(k) && !(this.env.nvram && STORE_SAVE_CFLUSH_RETURN !== null && k === STORE_SAVE_CFLUSH_RETURN)) {
       const patched = this.patch && this.patch.code(r.mdr) !== null && this.patch.hit((((r.mdr >>> 0) - this.patch.base) | 0) - 1, 1) !== null;
       if (!patched) throw new MenuError(`K-CFLUSH: 0x5004e68a called from ${where(r.mdr)}; only 0x50040863 (return ${h8(K_CFLUSH_RETURN)}) is listed`);
       if (!this.patch_flushes.includes(k)) this.patch_flushes.push(k);

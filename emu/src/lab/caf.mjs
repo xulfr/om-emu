@@ -18,7 +18,7 @@
 // Not here (4.4.15; the target C-AF chooses is in src/lab/cafsubject.mjs): which AF area is measured (the order of the targets is read, the choice among the measured areas
 // needs sensor data), the scan when nothing is measured, the prediction of a moving subject for the exposure, and the
 // lens's own frames.
-import { HLE } from './hle.mjs';
+import { HLE, runtime } from './hle.mjs';
 import { FirmwareError } from './errors.mjs';
 import { cafLockOn } from '../fw/facts.mjs';
 import { IMAGE_BASE, A } from '../fw/model.mjs';
@@ -33,6 +33,7 @@ export const STATUS = { 0: 'follow', 1: 'hold', 2: 'hold', 3: 'back', 4: 'give-u
 const RECORD = 0x78, SHOT = 12, FRAME = 0x1c, CONTEXT = 0x88c, RING = 16;   // the sizes the functions copy
 const LIMIT = 2000000;
 // the lab's data area, below HLE's: the record, the shot's words, the frame, the count and the fit's output
+export const SCRATCH = 0xa00;                          // the scratch's bytes, cafsubject.mjs's among them
 export const AREA = A(0xA2201000), AT = { record: 0, shot: 0x100, frame: 0x200, count: 0x300, fit: 0x400 };
 const DELAY_US = 5000;                                                      // A-CAFDELAY: the exposure's middle to the decision
 const LENS_CLASS = 2, NO_POSITION = 0x80000000;
@@ -40,21 +41,44 @@ const FNUMBER = 2.8;
 
 export class CafBench {
   // env: { rom, createHash }: the body's run-time image (checks/lib/env.mjs loadImage); depth: the focus depth in pulses
-  constructor(env, { depth = 42 } = {}) {
+  // lab: a session's lab to run in instead of a machine of its own; the stubs are then in place only inside within()
+  constructor(env, { depth = 42, lab = null } = {}) {
     try { this.f = cafLockOn(env.rom); } catch (e) { throw new CafError(`C-AF: ${e.message}`); }   // (E125, E134, E137: another form)
     if (!this.f) throw new CafError('C-AF: this firmware has no lock-on in the form the rule reads (src/fw/facts.mjs cafLockOn)');
-    this.lab = new HLE(env);
-    this.lab.install_base_stubs();
+    this.lab = lab ?? new HLE(env);
+    this.guest = lab !== null;
+    this.stubs = [];
+    if (!this.guest) this.lab.install_base_stubs();
     this.time_us = 0;
     this.depth(depth);
-    const { f, lab } = this, stub = (fn, name, value) => lab.hook(fn, (h, r) => h.finish(r, { d0: value() >>> 0 }), name);
+    const { f } = this, stub = (fn, name, value) => this.stub(fn, (h, r) => h.finish(r, { d0: value() >>> 0 }), name);
     stub(f.now, 'S-CAFTIME', () => this.time_us);
     stub(f.depth, 'S-CAFLENS depth', () => this.depth_pulses);
     stub(f.kind, 'S-CAFLENS class', () => LENS_CLASS);
     stub(f.corrected, 'S-CAFLENS zoom', () => 0);
     this.level = null;
   }
-  close() { this.lab.close(); }
+  close() { if (!this.guest) this.lab.close(); }
+  // a stub at a function (disassembly address), as the lab's hook()
+  stub(fn, run, name, pass = false) {
+    this.stubs.push([fn, run, name, pass]);
+    if (!this.guest) this.lab.hook(fn, run, name, pass);
+  }
+  // Runs with the stubs in place. In a session's lab they, and the scratch the calls take their arguments in, are put
+  // back after it, so that the session's own clock and code go on as they were
+  within(run) {
+    if (!this.guest || this.inside) return run();
+    const { hooks, sim } = this.lab, at = this.stubs.map(([fn]) => runtime(fn)), was = at.map((a) => hooks.get(a)), kept = Uint8Array.from(sim.read(AREA, SCRATCH));
+    this.inside = true;
+    try {
+      for (const s of this.stubs) this.lab.hook(...s);
+      return run();
+    } finally {
+      at.forEach((a, k) => { if (was[k]) hooks.set(a, was[k]); else hooks.delete(a); });
+      sim.write(AREA, kept);
+      this.inside = false;
+    }
+  }
   depth(pulses) {
     if (!(Number.isInteger(pulses) && pulses > 0 && pulses < 0x1000)) throw new RangeError(`the focus depth ${pulses}: want 1..4095 pulses`);
     this.depth_pulses = pulses;

@@ -24,6 +24,7 @@
 // Worker-safe: no import.
 const FRAME = (dev) => `the lab's ${dev} frame: the VSC model's composite of the planes the firmware programmed, not a capture of a panel`;
 const SCENE_ON = 'S-SCENE\'s live view has been on in this session: what the image plane holds (the live view, and the frame held for the rec view and playback) is S-SCENE\'s, its drawn scene or black (its live view off or stopped, a picture taken without it), not a sensor image and not the camera\'s development';
+const CLIP = '; in the drawn scene\'s place are pictures from the user\'s files (S-LVCLIP)';
 const SCENE_OFF = 'S-SCENE\'s live view has not been on in this session: it holds no live-view image';
 const PIXELS = 'S-SCENE\'s frame at the capture with each 8 x 8 block its mean (black without the live view), not the camera\'s development';
 const ELSEWHERE = 'A file put on the card from elsewhere is what it was.';
@@ -48,9 +49,10 @@ export const SOURCES = {
 };
 // The frame of a device ('tft' or 'evf', or 'hdmi', the HDMI output's channel, which takes S-SCENE's live view too:
 // src/lab/hdmilv.mjs); scene: S-SCENE is among the session's stand-ins in use
-export function frameSource(device, scene) {
+// clip: the session shows pictures from files (S-LVCLIP)
+export function frameSource(device, scene, clip = false) {
   if (!Object.hasOwn(SOURCES.frame, device ?? '')) throw new RangeError(`frameSource: device ${JSON.stringify(device)}: tft, evf or hdmi`);
-  return SOURCES.frame[device][scene ? 'on' : 'off'];
+  return SOURCES.frame[device][scene ? 'on' : 'off'] + (scene && clip ? CLIP : '');
 }
 // A picture the session took, by the stand-ins in use (the status's stand_ins): '' where neither the recorder's
 // encode nor S-RECFILE is listed (no picture yet, or a body without the card's file system)
