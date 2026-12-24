@@ -1204,11 +1204,14 @@ export class DisplayLab extends OsdLab {
     let rows;
     if (this.img.bus) rows = this.bus_rows(this.img.base, this.img.stride, n, this.img.height);
     else { rows = []; for (let y = 0; y < this.img.height; y++) rows.push(this.sim.read(IMG_BASE + y * IMG_STRIDE, n)); }
-    if (this._sha(rows) !== this.img.sha256) {
+    const sha = this._sha(rows);
+    if (sha !== this.img.sha256) {
       // the firmware's own picture there since: playback's page in the live view's bank (X: the index view's way back
       // fills all of bank 0, 11136 x 2160 bytes, and draws the page in it, docs/hle-gaps/4.8.md 4.8.37). The loaded
       // frame is gone; a plane attached to it is then refused (_th_source), until the lab loads a frame again
       if (this.img.bus && this.unit_overwrote(this.img)) { this.img = null; return; }
+      // S-LVCLIP: the session's program may draw in the frame it reads (a detector's box): counted, and shown
+      if (this.img.bus && this.env.lvClip) { this.img.sha256 = sha; this.env.lvClip.drawn++; return; }
       const where_ = this.img.bus ? `live-view bank 0x${fx(this.img.bank, 2)} element ${this.img.element}` : `IMG region ${h8(IMG_BASE)}`;
       throw new FirmwareError(`${where_}: test frame rows changed since they were loaded`);
     }

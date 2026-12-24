@@ -7969,6 +7969,35 @@ export function lvBank(img) {
   return { base, size, count, area };
 }
 
+// The CPU's windows onto the bus where the register has the form of the E144 family (board fact 'bus_window',
+// src/dev/bus.mjs): a function that moves them reads 0x98100058 and 0x9810004c one after the other and writes both back
+// (E148's map 0x6006a145, its restore 0x6006a2fd, D). E143, E146 and E147 have the register's other form, and E118 and
+// E120 no such pair (X). Returns {map, restore, state, flushes} (disassembly
+// addresses): restore puts back the state in d0, 0 at the start, that the getter state, right before it, answers, in
+// all of them; map takes a bus address in a0 and answers its CPU address there, null where the build has none (E129,
+// E130, E132 and E133); flushes, where the data cache's flush, their last call before the reads, returns to in each.
+// undefined for another form.
+const BUS_PAIR = [0x58, 0x00, 0x10, 0x98, 0xfc, null, 0x4c, 0x00, 0x10, 0x98];
+export function busWindow(img) {
+  const reads = [], writes = [];
+  for (let o = img.indexOf(0x58); o >= 0; o = img.indexOf(0x58, o + 1)) {
+    if (o < 2 || img[o - 2] !== 0xfc || !bytesAt(img, o, BUS_PAIR)) continue;
+    const a = img[o - 1] & 0xfc, b = img[o + 5] & 0xfc;
+    if (a === 0xa4 && b === 0xa4) reads.push(o - 2); else if ((a & 0xf0) === 0x80 && (b & 0xf0) === 0x80) writes.push(o - 2);
+  }
+  // `mov 0x7600,d0`, the first window's two segments in byte 1: E143's own pair moves byte 3 (0x5004e879, D)
+  if (!reads.some((o) => img.subarray(o, o + 0x100).some((v, k, s) => v === 0x2c && s[k + 1] === 0 && s[k + 2] === 0x76))) return undefined;
+  const entry = (site) => callsWhere(img, (t) => t <= site && site - t < 0x80 && (img[t - 3] === 0xdf || img[t - 3] === 0xde)).reduce((a, c) => Math.max(a, c.to), -1);
+  // the map refuses an address below its first window's
+  const found = reads.map((o) => { const at = entry(o); let flush = null;
+    for (let k = Math.max(at, 0); k < o; k++) { const c = img[k] === 0xcd || img[k] === 0xdd ? callAt(img, k) : null; if (c && c.to > 0 && c.to < img.length) flush = 0x50000000 + k + c.len; }
+    return { at, flush, map: at >= 0 && img.subarray(at, o).some((v, k, s) => v === 0xfc && u32(s, k + 2) === 0xB0000000) }; });
+  const maps = found.filter((f) => f.map), rest = found.filter((f) => !f.map);
+  if (reads.length !== writes.length || maps.length > 1 || rest.length !== 1 || found.some((f) => f.at < 0)) throw new Error(`busWindow: ${reads.length} reads and ${writes.length} writes of the window registers (${reads.map((o) => h8(0x50000000 + o)).join(', ')}), want one map at most and one restore`);
+  if (!bytesAt(img, rest[0].at - 16, [0x30, 0x50, 0x80, 0xfc, 0xdc])) throw new Error(`busWindow: no getter of the state before the restore at ${h8(0x50000000 + rest[0].at)}`);
+  return { map: maps.length ? 0x50000000 + maps[0].at : null, restore: 0x50000000 + rest[0].at, state: 0x50000000 + rest[0].at - 16, flushes: [...maps, ...rest].map((f) => f.flush) };
+}
+
 // The through-image API of the bodies with the kind-2 VSC (fact 'display.through', src/lab/display.mjs live_view): the
 // function that takes the live view's request (a0) and hands it to each open channel's worker, and the display state
 // record its attach fills, whose first word is the channel's IMG1 address. The API opens `mov a0,a3; mov (a3),d3; cmp
@@ -9048,6 +9077,9 @@ export function readFacts({ img, family, resLoad }) {
   if (family.dram_rule !== 'mm-bank0' && family.dram_rule !== 'gui') throw new Error(`readFacts: board dram_rule ${JSON.stringify(family.dram_rule)} has no rule here`);
   facts.board.dram_size = family.dram_rule === 'mm-bank0' ? mmDramSize(mmBank0(img), facts.gui) : dramSize(facts.gui);
   facts.board.lv_bank = lvBank(img);
+  const window = busWindow(img);
+  if (window !== undefined) facts.board.bus_window = 'halves';
+  facts.bus_window = window ?? null;
   const recview = recViewStandby(img);
   facts.recview = recview ?? null;
   facts.touch_int = touchIntWait(img) ?? null;
@@ -9483,7 +9515,7 @@ export function cafTargets(img) {
   const centre = find(CAF_CENTRE, 'middles of a cell', choose - 0x2000, choose);
   const kept = oneAt(img, CAF_KEPT_CELLS, rule, 'stores of the area\'s middle cell', choose, choose + 0x1000);
   return {
-    start: D(start), cycle: D(cycle), range_start: D(range_start), range: D(range), sensor: D(sensor), gate: D(gate),
+    start: D(start), cycle: D(cycle), range_start: D(range_start), range: D(range), sensor: D(sensor), gate: D(gate), gateway: D(gateway),
     setters: setters.map(D), setters_bare: bare[0], track_setter: D(track_setter), number: D(centre.calls[0]), centre: D(centre.at),
     state: { mode: u32(img, st.calls[0] + 2), keep, kind: getter(st.calls[2], D0), area, part, cells: kept === null ? null : area + 4 + (img[kept + 2] | img[kept + 3] << 8), slots, point,
       track: u32(img, track_setter + 2) - 1, user: getter(callAt(img, userNumber).to, A0) },

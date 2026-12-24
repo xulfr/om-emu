@@ -176,6 +176,7 @@ export function sessionUnits() {
     ['touch:X,Y[:MS]', 'touch:35,465', 'touch'], ['touch:X,Y-X2,Y2[:MS]', 'touch:1,2-3,4:500', 'touch'], ['touch:down:X,Y', 'touch:down:1,2', 'touch'], ['touch:move:X,Y', 'touch:move:1,2', 'touch'], ['touch:up:X,Y', 'touch:up:1,2', 'touch'],
     ['scene:on', 'scene:on', 'scene'], ['scene:off', 'scene:off', 'scene'], ['scene:KEY=VALUE[,KEY=VALUE]', 'scene:preset=moving,ev=3', 'scene'], ['preset=moving', 'scene:preset=moving', 'scene'], ['ev=3', 'scene:ev=3', 'scene'],
     ['shutter_s=1/125', 'scene:shutter_s=1/125', 'scene'], ['af_point=X/Y', 'scene:af_point=0.5/0.5', 'scene'], ['layer.0.speed=2', 'scene:layer.0.speed=2', 'scene'],
+    ['caf:start[:X,Y,WxH,MM]', 'caf:start', 'caf'], ['caf:frame[:X,Y,WxH,MM]', 'caf:frame:160,240,80x60,2000', 'caf'],
     ['usb:plug', 'usb:plug', 'cable'], ['usb:unplug', 'usb:unplug', 'cable'], ['hdmi:plug', 'hdmi:plug', 'cable'], ['hdmi:unplug', 'hdmi:unplug', 'cable'],
     ['usb:eject', 'usb:eject', 'usbhost'], ['usb:put:DOS/PATH=LOCAL', 'usb:put:OMKIT/A.BIN=a.bin', 'usbhost'], ['usb:mkdir:DOS/PATH', 'usb:mkdir:OMKIT', 'usbhost'],
     ['usb:rm:DOS/PATH', 'usb:rm:A.TXT', 'usbhost'], ['usb:rmtree:DOS/PATH', 'usb:rmtree:OMKIT', 'usbhost'],

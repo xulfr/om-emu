@@ -695,7 +695,7 @@ export class Player {
     if (mtime && this.session?.cpu2) used.push('A-CORETIME', 'A-COREWAKE');   // ... with the other cores
     if (this.session?.lab?.sim?.m?.devices?.timer2) used.push('A-TMR2');                    // the E118 family's second timer unit
     // the image sensor stand-in's live view: through the TH API (H-REQ), or on the kind-3 VSC the lab's IMG1 attach
-    if (this.scene_used) used.push('S-SCENE', ...(this.session?.lab?.img_path?.includes('S-K3IMG') ? ['S-K3IMG'] : ['H-REQ']));
+    if (this.scene_used) used.push('S-SCENE', ...(this.session?.lab?.img_path?.includes('S-K3IMG') ? ['S-K3IMG'] : ['H-REQ']), ...(this.env.lvClip ? ['S-LVCLIP'] : []));
     if (this.session?.eye_word_writes) used.push('S-EYEWORD');                             // no eye-state setter placed: the eye state written by the lab
     if (this.session?.dpc_init && !this.session?.lens) used.push('H-DPCINIT', 'A-DPC-1');  // the deferred calls' init at the bring-up (the lens's below)
     if (this.session?.lab?.queue_bind) used.push('H-QUEUEBIND');                            // the queue bind tables' init (display.mjs boot_time)
@@ -1285,8 +1285,8 @@ export class Player {
   scene_moved() {
     const sc = this.session?.scene;
     if (!sc || !sc.liveview) return false;
-    const moving = sc.layers.some((l) => l.speed);
-    const k = sceneKey(sc), step = !moving ? 0 : this.session.scene_covered() ?? Math.floor(this.session.lab.lab_time() / (1e9 / 15));
+    const clip = this.env?.lvClip ?? null, moving = clip !== null || sc.layers.some((l) => l.speed), now = this.session.lab.lab_time();
+    const k = sceneKey(sc), step = !moving ? 0 : this.session.scene_covered() ?? (clip ? clip.index(now) : Math.floor(now / (1e9 / 15)));
     if (k === this.scene_published && step === this.scene_published_step) return false;
     this.scene_published = k;
     this.scene_published_step = step;

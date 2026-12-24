@@ -30,7 +30,7 @@
 //   identity      a commit author or committer whose address is not a noreply one
 // Commit messages go through the text rules too. Windows with fewer than 8 distinct byte values (padding, fills,
 // rules of dashes) are not compared. Known exceptions are the reviewed ALLOW list below, each with its reason; a
-// binary or firmware exception names the exact blob, so a changed file is reviewed again.
+// binary, firmware or hex-literal exception names the exact blob, so a changed file is reviewed again.
 //   node emu/bin/pubaudit.mjs [REF ...] [--since REF ...] [--fw PATH ...] [--no-fw] [--marker TEXT ...]
 //                             [--max-size BYTES] [--all] [--explain N]
 //     REF: what to audit, with its whole history (default: release, else HEAD; A..B is B --since A); --since REF
@@ -61,6 +61,8 @@ export const ALLOW = [
     reason: "the ND128 patch's preimage at its patch site (58 bytes of E143 code), as tools/om1_nd128.py records it" },
   { rule: 'binary', path: 'docs/img/om3-setup-menu.png', blob: '222dc7de78',
     reason: "the README's screenshot of the emulated OM-3 setup menu, reviewed for publication" },
+  { rule: 'hex-literal', path: 'emu/test/fixtures/lvcard/lvcard.json', blob: 'd1ec86b943',
+    reason: "the Live View test card's own compiled code, built by build.mjs from lvcard.c and thunks.s beside it (no firmware: the firmware rule still compares it)" },
 ];
 
 // ---- path rules

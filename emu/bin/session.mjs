@@ -9,9 +9,13 @@
 //                            [--loaded auto|on|off] [--sec-ready] [--cpu-faults strict|lenient|report] [--strict on|cache|off] [--creative-dial K] [--held KEY]... [--a15 auto|off|on] [--device tft|evf]
 //                            [--hdmi off|on] [--usb off|storage] [--c3d stand-in|native] [--rotate auto|off|on] [--cpu2 auto|stand-in|native] [--irq any|tb] [--time lab|machine [--insn-ns NS]]
 //                            [--camapp auto|1|2|3] [--play-native auto|on|off] [--lang CODE]
+//                            [--lv-clip DIR|FILE [--lv-fps N] [--lv-end hold|loop]]
 //                            [--osd-errors fail|report] [--on-reset fail|restart] [--settle MS] [--out DIR] [--script FILE]... [TOKEN...]
 // --c3d native runs the camera's own C3D drawing (Color Creator's wheel; play's --c3d, H-C3DTASKS), stand-in by default;
 // it reads the body's .BIN and is refused on E143, E146 and E147.
+// --lv-clip shows pictures as the live view from scene:on (S-LVCLIP): a folder's PNG or PPM files in the order of their
+// names, or one file; a clip becomes a folder with `ffmpeg -i CLIP.mp4 DIR/%05d.png`. --lv-fps, 15 by default, counts in
+// the lab's time; at the end the last one stays, or with --lv-end loop the first follows.
 // --rotate runs PER_ROTATE natively (play's --rotate, H-ROTINIT; auto by default: on where the body has it, E143,
 // E146 and E147; off keeps the orientation at 0), and tilt:roll=R[,pitch=P] is the
 // play input tilt (degrees), which waits its own lab time.
@@ -35,7 +39,10 @@
 // touch:X,Y[:MS] (a tap, or a press held MS, at a pixel of the TFT panel), touch:X,Y-X2,Y2[:MS] (a drag),
 // touch:down:X,Y, touch:move:X,Y, touch:up:X,Y (one sample), scene:on, scene:off (S-SCENE's live view) and
 // scene:KEY=VALUE[,KEY=VALUE] (the scene before the lens, preset=moving, ev=3, shutter_s=1/125, af_point=X/Y,
-// layer.0.speed=2, ...), usb:plug, usb:unplug (the USB cable), with --usb storage usb:eject,
+// layer.0.speed=2, ...), caf:start[:X,Y,WxH,MM] and caf:frame[:X,Y,WxH,MM] (C-AF's own start and one cycle of it on the
+// session's memory, where a card that answers its question for a subject is asked, src/lab/cafsubject.mjs; the box is
+// what the lens sees, its middle and size in 640 x 480 and its distance), usb:plug, usb:unplug (the USB cable), with
+// --usb storage usb:eject,
 // usb:put:DOS/PATH=LOCAL (a file, or a directory with all it holds), usb:mkdir:DOS/PATH, usb:rm:DOS/PATH and
 // usb:rmtree:DOS/PATH (the computer that has the card), hdmi:plug, hdmi:unplug (the HDMI cable, with --hdmi on),
 // switch:ID=V,
@@ -90,6 +97,8 @@ const SPEC = [
   { opt: '--hdmi', type: 'str', choices: ['off', 'on'], default: 'off' },
   { opt: '--usb', type: 'str', choices: ['off', 'storage'], default: 'off' },
   { opt: '--c3d', type: 'str', choices: ['stand-in', 'native'], default: 'stand-in' },   // src/lab/c3dtasks.mjs
+  { opt: '--lv-clip', type: 'path', metavar: 'DIR|FILE' },                        // src/lab/lvclip.mjs
+  { opt: '--lv-fps', type: 'number', metavar: 'N' }, { opt: '--lv-end', type: 'str', choices: ['hold', 'loop'] },
   { opt: '--rotate', type: 'str', choices: ['auto', 'off', 'on'], default: 'auto' },
   { opt: '--cpu2', type: 'str', choices: ['auto', 'stand-in', 'native'], default: 'auto' },
   { opt: '--irq', type: 'str', choices: ['any'], default: 'any' },
@@ -121,6 +130,7 @@ async function main(argv) {
   // the usage checks that need no lab, before any (the controls the model has are checked once the lab is imported)
   if (a.main !== undefined && a.patch.length) a.error('--main and --patch exclude each other (--main is the whole change to the main code block)');
   for (const [opt, list] of [['--card-put', a.card_put], ['--card-get', a.card_get]]) for (const x of list) if (!/^[^=]+=.+$/.test(x)) a.error(`${opt} ${x}: DOS/PATH=LOCAL`);
+  if (a.lv_clip === undefined && (a.lv_fps !== undefined || a.lv_end !== undefined)) a.error('--lv-fps and --lv-end need --lv-clip');
   for (const x of a.mod_code) if (!/^0x[0-9a-f]{1,8}-0x[0-9a-f]{1,8}$/i.test(x)) a.error(`--mod-code ${x}: 0xLO-0xHI`);
   tokens.forEach(parseToken);
   const { provision } = await importLab(PROG, new URL('../host/firmware.mjs', import.meta.url).href);     // after takeModel
@@ -128,7 +138,7 @@ async function main(argv) {
   let s;
   try {
     s = await openSession({ patch: a.patch, main: a.main, card: a.card, noCard: a.no_card, cardPut: a.card_put, cardDir: a.card_dir, modCode: a.mod_code, nand: a.nand, cardGet: a.card_get, nvram: a.nvram, loaded: a.loaded, cpuFaults: a.cpu_faults, secReady: a.sec_ready, strict: a.strict ?? undefined,
-      creativeDial: a.creative_dial, held: a.held, a15: a.a15, device: a.device, hdmi: a.hdmi, usb: a.usb, c3d: a.c3d, rotate: a.rotate, cpu2: a.cpu2, irq: a.irq, time: a.time, insnNs: a.insn_ns ?? null, camapp: a.camapp, playNative: a.play_native, lang: a.lang, osdErrors: a.osd_errors, onReset: a.on_reset, settle: a.settle, out: a.out, tokens, say: err, onRecord: line });
+      creativeDial: a.creative_dial, held: a.held, a15: a.a15, device: a.device, hdmi: a.hdmi, usb: a.usb, c3d: a.c3d, lvClip: a.lv_clip === undefined ? null : { dir: a.lv_clip, fps: a.lv_fps, end: a.lv_end }, rotate: a.rotate, cpu2: a.cpu2, irq: a.irq, time: a.time, insnNs: a.insn_ns ?? null, camapp: a.camapp, playNative: a.play_native, lang: a.lang, osdErrors: a.osd_errors, onReset: a.on_reset, settle: a.settle, out: a.out, tokens, say: err, onRecord: line });
   } catch (e) {
     if (!(e instanceof SessionRefused)) throw e;
     err(e.message);

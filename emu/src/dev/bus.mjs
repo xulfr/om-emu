@@ -12,6 +12,13 @@
 // in bulk (a read that meets an unbacked range fails, E14; a write skips it), and refuses a
 // code fetch from a live-view range (Unported; read as RAM under --cpu-faults lenient, A-LVFETCH). At every remap the machine drops the decode-cache slots of window pcs
 // (onRemap) and the next instruction boundary looks at a pending interrupt (S.kick, interp.mjs).
+// A second form (the board fact bus_window 'halves', src/fw/facts.mjs busWindow; the E144 family, E122): four bits a
+// 128 MiB piece in the low half of 0x98100058, 0x10 + bits the segment, so 0x54 in byte 0 stays 0xA0000000 and
+// 0xA8000000 as they are, and byte 1 moves two windows, its high bits the one at 0xB8000000 and its low bits the one
+// 0x8000000 below it. D, E148: the map 0x6006a145 keeps byte 0 and writes 0x76, 0x98, 0xa9 or 0xba by the bus address asked
+// for, answering one of the two windows plus its low 27 bits, and the restore 0x6006a2fd one of these or 0x87.
+// A-BUSHALVES, inferred: that reading of the bits, the reset value 0x7654 (E143's four segments), and that 0x9810004c,
+// which both functions write with the same byte 1 straight after, changes nothing here (it is only kept).
 import { Unported, BUS, K_MMIO, K_RAM, addRegion, remapPages, ioMark, U8, DRAM_OFF, DRAM_SIZE, invalidateRange, markDirty, ctx } from '../core/mem.mjs';
 import { hex8Digits } from '../util/hex.mjs';
 import { cpuFaults } from '../core/cpufaults.mjs';
@@ -22,6 +29,7 @@ const PAGE4K = 0x1000;
 
 const WINREG = 0x98100000, WINREG_OFF = 0x58, WINREG_RESET = 0x17161514, WINDOW = 0xB8000000, WINDOW_SIZE = 0x08000000;
 const SEGMENT = 2 ** 27, PAGE = 0x10000;
+const SECOND_OFF = 0x4c, HALVES_RESET = 0x7654, LOW_WINDOW = WINDOW - WINDOW_SIZE;
 const WIN_BUF = new Uint8Array(4);
 export class Bus {
   // play: the board's play_banks [first, end) (src/fw/board.mjs; MM's banks 0x5a and 0x22, which the play module's
@@ -30,9 +38,12 @@ export class Bus {
   // banks, or null; bank: its lv_bank {base, size, count}, MM's live-view bank 0x0a, backed where the ranges above do not
   // hold it (the E144 family's at 0xdec39800 or 0xfaaf7400, src/fw/facts.mjs lvBank; the others' lies in E143's ranges
   // or the DRAM), or null
-  constructor(machine = null, play = null, pool = null, bank = null) {
+  // halves: the window register's second form
+  constructor(machine = null, play = null, pool = null, bank = null, halves = false) {
     this.m = machine;
-    this.winreg = WINREG_RESET;
+    this.halves = halves;
+    this.winreg = halves ? HALVES_RESET : WINREG_RESET;
+    this.second = halves ? HALVES_RESET : null;
     this.base = [BUS_DRAM, LV[0][0], LV[1][0]];
     this.size = [DRAM_SIZE, LV[0][1] - LV[0][0], LV[1][1] - LV[1][0]];
     if (play) {
@@ -69,11 +80,13 @@ export class Bus {
     throw BUS;
   }
   winregRead(off, size, dbg) {
+    if (this.halves && size === 4 && off === SECOND_OFF) return this.second;
     if (size !== 4 || off !== WINREG_OFF) this.unknown('read', off, size, 0, dbg);
     return this.winreg;
   }
   winregWrite(off, value, size, dbg) {
     if (dbg) throw BUS;
+    if (this.halves) { this.halvesWrite(off, value >>> 0, size, dbg); return; }
     if (size !== 4 || off !== WINREG_OFF) this.unknown('write', off, size, value, dbg);
     if ((value & 0xFFFFFF) !== (WINREG_RESET & 0xFFFFFF)) this.unknown('write', off, size, value, dbg, ' (bytes 0..2 other than 14 15 16)');
     const seg = this.winreg >>> 24;
@@ -83,25 +96,43 @@ export class Bus {
     this.remap();
     if (this.onRemap) this.onRemap(value >>> 24);
   }
+  halvesWrite(off, value, size, dbg) {
+    if (size !== 4 || (off !== WINREG_OFF && off !== SECOND_OFF)) this.unknown('write', off, size, value, dbg);
+    if (value >>> 16 || (value & 0xFF) !== (HALVES_RESET & 0xFF)) this.unknown('write', off, size, value, dbg, ' (a half other than 0x54 with two segments)');
+    if (off === SECOND_OFF) { this.second = value; return; }
+    const was = this.winreg;
+    this.winreg = value;
+    if (value === was) return;
+    this.remap();
+    if (this.onRemap) this.onRemap(value >>> 8, LOW_WINDOW);
+  }
   // memory_region_set_alias_offset(window, segment << 27): the window's pages re-pointed
   remap() {
-    const segBase = this.segBase(), n = WINDOW_SIZE / PAGE, regions = [];
+    if (this.halves) this.remapOne(LOW_WINDOW);
+    this.remapOne(WINDOW);
+  }
+  remapOne(window) {
+    const segBase = this.busOf(window), n = WINDOW_SIZE / PAGE, regions = [];
     const dramPage = (k) => { const b = segBase + k * PAGE; return b >= BUS_DRAM && b + PAGE <= BUS_DRAM + DRAM_SIZE; };
     for (let k = 0; k < n;) {
       const dram = dramPage(k);
       let j = k + 1;
       while (j < n && dramPage(j) === dram) j++;
-      const base = WINDOW + k * PAGE, size = (j - k) * PAGE;
+      const base = window + k * PAGE, size = (j - k) * PAGE;
       if (dram) regions.push({ base, size, kind: K_RAM, off: DRAM_OFF + (segBase + k * PAGE - BUS_DRAM), name: 'om1.bus-window (bus DRAM)' });
       else regions.push({ base, size, kind: K_MMIO, ram: true, name: 'om1.bus-window', dev: this.windowDev });
       k = j;
     }
-    remapPages(WINDOW, WINDOW_SIZE, regions);
+    remapPages(window, WINDOW_SIZE, regions);
   }
   // the bus address of the window's first byte, and the one a CPU window address shows (beyond 4 GiB for segments
   // 0x20..0xff: unbacked)
-  segBase() { return (this.winreg >>> 24) * SEGMENT; }
-  busOf(a) { return this.segBase() + ((a >>> 0) - WINDOW); }
+  busOf(a) {
+    a >>>= 0;
+    const at = a >= WINDOW ? WINDOW : LOW_WINDOW;
+    const segment = !this.halves ? this.winreg >>> 24 : 0x10 + (at === WINDOW ? this.winreg >>> 12 & 0xF : this.winreg >>> 8 & 0xF);
+    return segment * SEGMENT + (a - at);
+  }
   windowRead(a, w, dbg) {
     const b = this.busOf(a);
     if (!(b < 2 ** 32 && this.span(b, w))) { if (!dbg) ioMark(); throw BUS; }      // unassigned: an I/O access, fault 2
