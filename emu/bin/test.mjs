@@ -646,6 +646,19 @@ if (take("OMKit's effects in RAW")) {
   if (!p) notRun("OMKit's programs against their formulas, and whole effects", 'no OMKit checkout: set OM_OMKIT (BLOBS.md)');
   else if (e.skipped.length) notRun(`the effects ${e.skipped.join(', ')}`, 'this OMKit tree does not have them (omk_fxsx.h, Caduceus)');
 }
+// neural network layers on the image engine's emulator (host/nn.mjs), no firmware: against the plain reference
+// (refs/nn.mjs), the lists of rules, the camera check's files; its two jobs through E148's own start
+if (take("neural network layers")) {
+  const { nnUnits } = await import('../test/test_nn.mjs');
+  const u = nnUnits();
+  console.log(`neural network layers against the reference: ${u.checks - u.bad.length}/${u.checks}`);
+  u.bad.forEach((x) => console.log('  ', x));
+  bad += u.bad.length;
+  const r = await spawnPool(process.execPath, [new URL('../test/test_nn.mjs', import.meta.url).pathname, '--e148'], { env: { ...process.env, OM_EMU_MODEL: 'E148' } });
+  const lines = (r.stdout + r.stderr).trim().split('\n');
+  console.log(lines.find((l) => l.startsWith('their camera check')) ?? 'their camera check through E148\'s firmware: FAILED');
+  if (r.status !== 0) { lines.filter((l) => l.startsWith('   ') || /Error/.test(l)).slice(0, 12).forEach((l) => console.log('  ', `nn: ${l.trim()}`)); bad += 1; }
+}
 // the comparison of such an effect with a photo (host/photocompare.mjs), no firmware: on a camera the test makes
 if (take("an effect against a photo")) {
   const { photocompareUnits } = await import('../test/test_photocompare.mjs');
@@ -1135,6 +1148,14 @@ if (take("Interval Shooting (the SCPU's alarm channels)")) {
   [...is.bad, ...others.flatMap(([m, rc, lines]) => (rc === 0 ? [] : lines.map((l) => `${m}: ${l.trim()}`)))].forEach((x) => console.log('  ', x));
   bad += is.bad.length + others.filter(([, rc]) => rc !== 0).length;
 }
+// code a mod keeps in RAM past the main block (H-MODCODE) on E147 and E148, and the update's NAND on E148 (S-UPDNAND)
+if (take("a mod's own code in RAM")) {
+  const { modCodeSession } = await import('../test/test_modcode.mjs');
+  const r = await modCodeSession();
+  console.log(`code a mod keeps in RAM (H-MODCODE, S-UPDNAND) on E147 and E148: ${r.checks - r.bad.length}/${r.checks}`);
+  r.bad.forEach((x) => console.log('  ', x));
+  bad += r.bad.length;
+}
 // patch overlays (src/fw/patch.mjs, src/lab/patchaudit.mjs): the rules on synthetic blocks, then --patch and --main on
 // E143 through bin/debug.mjs, bin/play.mjs and bin/nav.mjs with a tiny patch file the test writes, and an om3-patch-2
 // file the test writes and its block as --main on E147, in a process of its own (the model is fixed when the lab is
@@ -1460,6 +1481,19 @@ if (take("USB select screen (E143)")) {
     r.bad.forEach((x) => console.log('  ', x));
     bad += r.bad.length;
   }
+}
+// USB Storage: the card lent to the computer, its folder deleted and copied, the eject, the unplug with the lever on and
+// a photo after it (test_usbstore.mjs; docs/hle-gaps/4.10.md 4.10.7): each body in a process of its own
+if (take("USB Storage")) {
+  const { usbStoreUnits } = await import('../test/test_usbstore.mjs');
+  const u = usbStoreUnits(), test = new URL('../test/test_usbstore.mjs', import.meta.url).pathname;
+  const runs = await Promise.all(['E143', 'E146', 'E147', 'E144', 'E148'].map(async (m) => {
+    const r = await spawnPool(process.execPath, [test, '--session'], { env: { ...process.env, OM_EMU_MODEL: m } });
+    return [m, r.status, (r.stdout + r.stderr).trim().split('\n').filter((l) => l.startsWith('   ') || r.status !== 0)];
+  }));
+  console.log(`USB Storage: units ${u.checks - u.bad.length}/${u.checks}; ${runs.map(([m, rc]) => `${m} ${rc === 0 ? 'ok' : `exit ${rc}`}`).join(', ')}`);
+  [...u.bad, ...runs.flatMap(([m, rc, lines]) => (rc === 0 ? [] : lines.map((l) => `${m}: ${l.trim()}`)))].forEach((x) => console.log('  ', x));
+  bad += u.bad.length + runs.filter(([, rc]) => rc !== 0).length;
 }
 // the accelerometer: its sample without firmware, then checks/check_level.mjs on E146 and E147 and its PER_ROTATE
 // groups R1 and R2 (PER_ROTATE by default, with their mutant on E143) on E143, E146 and E147, each in a process of
@@ -3308,6 +3342,7 @@ if (take("test-pure's firmware-free halves")) {
   const { cores1Units } = await import('../test/test_cpu1.mjs');
   const { cicUnits } = await import('../test/test_raw.mjs');
   const { dspengUnits } = await import('../test/test_dspeng.mjs');
+  const { camrecordUnits } = await import('../test/test_camrecord.mjs');
   for (const [label, r] of [
     ['session call token units (host/session.mjs)', callTokenUnits()],
     ['S-CAMFE control plane units', camFeUnits()],
@@ -3325,6 +3360,7 @@ if (take("test-pure's firmware-free halves")) {
     ['interrupt routes against E143\'s bytes (src/fw/irqroute.mjs)', irqRouteFirmware()],
     ['the RAW codec\'s register file (S-CIC)', cicUnits()],
     ['the image engine\'s register file (S-DSPENG)', dspengUnits()],
+    ['camera records (refs/camrecord.mjs, bin/camrecord.mjs)', camrecordUnits()],
   ]) {
     console.log(`${label}: ${r.checks - r.bad.length}/${r.checks}`);
     parts(r);

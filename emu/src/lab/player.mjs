@@ -36,6 +36,7 @@
 // session_log): the session so far as a file --replay runs, in the result's log field.
 import * as P from './play.mjs';
 import { PlaySession, PlayError, BY_ID, KEPT_SWITCHES, MODE_DIAL, B7_GATE, envVar, usbRefusal, slot2Refusal } from './play.mjs';
+import { usbOption, fromBase64 } from './usbstore.mjs';
 import { LabError, ValueError, KeyError } from './errors.mjs';
 import { Unported } from '../core/mem.mjs';
 import { HostStopped } from '../machine.mjs';
@@ -481,6 +482,7 @@ export class Player {
     this.card_kept_record = null;    // the kept card at the first session's start, unless blank: session.json's card_kept
     this.opened = false;             // a session was opened (the first one's start is the log's)
     this.patch_tasks = new Set();
+    this.mod_tasks = new Set();                   // H-MODCODE, over every session
     this.rec_ran = new Set();        // the recorder's stand-ins that ran in the closed sessions (rec.mjs): the card keeps their pictures
     this.closed_stand_ins = null;    // the last closed session's stand_ins_in_use()
     this.scene_used = false;         // a scene input turned S-SCENE's live view on in any session (stays: S-SCENE in use)
@@ -529,7 +531,7 @@ export class Player {
       ...(this.camapp_components ? { camapp_components: true } : {}), ...(this.camapp_native_tra ? { camapp_native_tra: true } : {}),
       ...(this.camapp_native_tra && this.camapp_play_native ? { camapp_play_native: true } : {}), ...(this.cam_fe ? { cam_fe: true } : {}), ...(this.take_still ? { take_still: true } : {}),
       ...(this.camapp_native_tra && this.take_reply ? { camapp_take_reply: true } : {}),
-      ...(this.usb_start !== null ? { usb_start: this.usb_start } : {}), ...(this.usb_host ? { usb_host: true } : {}), ...(this.usb_dps ? { usb_dps: true } : {}), ...(this.dial_writer ? { dial_writer: true } : {}) };
+      ...(this.usb_start !== null ? { usb_start: this.usb_start } : {}), ...(this.usb_host ? { usb_host: true } : {}), ...(this.usb_dps ? { usb_dps: true } : {}), ...(usbOption(a.usb) === 'storage' ? { usb_storage: true } : {}), ...(this.dial_writer ? { dial_writer: true } : {}) };
   }
   open_session() {
     const a = this.a;
@@ -643,6 +645,11 @@ export class Player {
   app_blocked() {
     try { return this.app_wait?.blocked() ?? null; } catch (e) { if (!(e instanceof LabError)) throw e; return null; }
   }
+  // the tasks that started in a modification's loaded code (H-MODCODE), as run-time addresses
+  mod_tasks_doc() {
+    for (const t of this.session?.lab?.lt?.mod_tasks ?? []) this.mod_tasks.add(t);
+    return [...this.mod_tasks].map((t) => '0x' + (t >>> 0).toString(16).padStart(8, '0'));
+  }
   // the audit after the bring-up and the tasks the patch made that started (H-PATCHTASK)
   patch_audit_doc() {
     for (const t of this.session?.lab?.lt?.patch_tasks ?? []) this.patch_tasks.add(t);
@@ -753,6 +760,8 @@ export class Player {
     if (this.session?.lab?.sections_copied) used.push('S-SECLOADED');                      // the boot's sections copied (menu.mjs)
     if (this.session?.lab?.sim?.loads) used.push('S-STALERAM');                            // the loaded-ranges mode (sim.mjs)
     if (this.patch_tasks.size || this.session?.lab?.lt?.patch_tasks?.length) used.push('H-PATCHTASK');   // a task a patch overlay made started (kernel.mjs), in any session
+    if (this.mod_tasks_doc().length || this.session?.lab?.mod_flushes?.length) used.push('H-MODCODE');     // a task or a cache flush of code a modification loaded (patchaudit.mjs ModCode)
+    if (this.session?.storage?.update_reads) used.push('S-UPDNAND');                         // the update's blocks read from the NAND (storage.mjs)
     if (this.session?.lab?.patch_flushes?.length) used.push('H-PATCHFLUSH');                // a patch overlay's own cache flush answered (menu.mjs K-CFLUSH)
     if (this.session?.lab?.store_log?.crange.size) used.push('K-CRANGE');                    // the kernel's range cache maintenance answered (menu.mjs)
     if (this.session?.lab?.iic_answered) used.push('S-IICWAIT');                            // a body whose firmware waits on the IIC bus
@@ -787,8 +796,9 @@ export class Player {
     if (this.session?.hdmi_port) used.push('S-HDMISINK', 'A-HDMI-1');                       // --hdmi on: the HDMI port, its sink
     if (this.session?.lab?.sim?.m?.devices?.hdmi?.scdcWrites()) used.push('A-HDMIDDCW');     // the HDMI open's SCDC write taken (hdmi.mjs)
     if (this.session?.usb_host?.answers.length) used.push('S-USBHOST');                    // the USB state query answered
+    if (this.session?.usb_store && this.session.usb_used) used.push(...this.session.usb_store.stand_ins());   // --usb storage
     if (this.session?.usb_dps) used.push('A-SHIPDPS');                                     // the DPS shipping info written
-    if (this.session?.usb_used) used.push('S-USBCABLE');                                   // a usb input ran
+    if (this.session?.usb_used && usbRefusal() === null) used.push('S-USBCABLE');                                   // a usb input ran
     if (this.session?.camapp?.outdev_done?.length) used.push('S-OUTDEV');                   // an output-device change taken (camapp.mjs)
     if (this.session?.camapp?.hdmi_aud_answered) used.push('S-HDMIAUD');                  // the HDMI driver's AUD_EXEC reply answered (camapp.mjs)
     if (this.session?.camapp?.calib_answered) used.push('A-HDMICAL');                      // the calibration word taken as set (camapp.mjs)
@@ -1124,7 +1134,7 @@ export class Player {
     const s = this.session, usb = usbRefusal(), slot2 = slot2Refusal();
     const card = s ? s.storage?.second?.card ?? null : this.env.card2?.open() ?? null;
     this.finish(inp, null, null, { ports: { session: s !== null,
-      usb: usb !== null ? { refused: usb } : { cable: s === null ? null : s.usb_cable_in() ? 'in' : 'out' },
+      usb: usb !== null && !s?.opts.usb_storage ? { refused: usb } : { cable: s === null ? null : s.usb_cable_in() ? 'in' : 'out' },
       card2: slot2 !== null ? { refused: slot2 } : { present: !!card?.present, kind: card?.kind ?? null, sectors: card?.sectors ?? null, file: this.env.card2?.file ?? null } } });
   }
   run() {
@@ -1476,7 +1486,7 @@ export class Player {
     if (t === 'usb') {
       // an unplug with the lever off from a session kept on: the application's own power-off, followed to its last
       // write (play.mjs unplug_power_watch, power_off_due; docs/hle-gaps/4.3.md 4.3.43), then the session closed
-      const rec = s.usb_input(get(inp, 'action'));
+      const rec = s.usb_input(get(inp, 'action'), has(inp, 'path') ? { path: get(inp, 'path'), bytes: has(inp, 'data') ? fromBase64(get(inp, 'data')) : null } : null);
       return s.power_off_due() ? this.power_close(rec) : rec;
     }
     if (t === 'card') {                                              // slot: 1 (the default) or 2; size: a new second card's GiB

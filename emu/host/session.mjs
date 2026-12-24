@@ -16,7 +16,10 @@
 //   play's OM_EMU_CARD; absent: a blank card in memory that the firmware formats), cardPut ['DOS/PATH=LOCAL'...] (on
 //   the card FILE before the first session mounts it), noCard (the first slot empty at the start, the card out of it
 //   until a card:in token; a restart keeps the slot as the last session left it, card:out included, and restart:card=
-//   FILE puts that card in), cardGet ['DOS/PATH=LOCAL'...] (copied off at close), nvram
+//   FILE puts that card in), cardDir [DIR...] (every file under DIR onto
+//   the card FILE at the same path, as cardPut puts one: a mod's release folder), cardGet ['DOS/PATH=LOCAL'...] (copied
+//   off at close), modCode ['0xLO-0xHI'...] (RAM a modification loads its own code into: tasks may start there,
+//   H-MODCODE, src/lab/patchaudit.mjs), nvram
 //   'off' (the default: a blank camera at each start) | FILE (kept there between sessions and runs, S-NVRAM),
 //   loaded 'auto'|'on'|'off' (S-STALERAM), secReady true (--sec-ready, src/lab/secready.mjs: the static section-order
 //   pass at the start, said and in the audit, and the run-time watch; needs patch or main), strict 'on'|'cache'|'off'
@@ -39,7 +42,8 @@
 //   reset asked for before the start is done still fails, so a build that resets at every start does not go on for
 //   ever), nand 'extract' (the default: unpacked/<code>'s NAND extract, whose records stop
 //   at 64 KiB but for Grainy Film's grain, src/fw/nand.mjs KEPT_RESOURCES) | 'bin' (the whole NAND read from the model's
-//   .BIN, checks/lib/env.mjs loadNandBin: a record the extract does not keep),
+//   .BIN, checks/lib/env.mjs loadNandBin: a record the extract does not keep, and on
+//   a body without a NAND extract the update's blocks, S-UPDNAND),
 //   out DIR (session-N.json logs; relative paths of the tokens resolve
 //   against it), settle MS (the lab time after a press, a dial or a switch; default 600), tokens [TEXT...]
 //   (checked before the boot: a token the grammar or the model does not have throws TokenError), say(line) (the human
@@ -92,6 +96,19 @@ export const HITS_PER_STEP = 100;      // a record's hits: the first this many, 
 // debug read's READ_MAX at a time)
 export const STACK_WORDS = 256, DUMP_MAX = 64 * 1024 * 1024;
 export class TokenError extends UsageError {}
+
+// usb:put's local file, or every file of a local directory below the card path: [{path, data: base64}]
+function usbFiles({ text, path: at, file }) {
+  const one = (local, dos) => {
+    let stat;
+    try { stat = fs.statSync(local); } catch (e) { throw new TokenError(`${text}: cannot read ${local} (${e.code ?? e.message})`); }
+    if (stat.isDirectory()) return fs.readdirSync(local).sort().flatMap((n) => one(path.join(local, n), `${dos}/${n}`));
+    return [{ path: dos, data: fs.readFileSync(local).toString('base64') }];
+  };
+  const files = one(file, at);
+  if (!files.length) throw new TokenError(`${text}: ${file} holds no files (usb:mkdir:DOS/PATH makes a directory)`);
+  return files;
+}
 export class SessionRefused extends Error {}
 export function validateLang(lang, supported) {
   const code = lang === undefined ? 'en' : lang;
@@ -118,6 +135,21 @@ export function validatePlayNative(playNative) {
   const v = playNative === undefined ? 'auto' : playNative;
   if (typeof v !== 'string' || !PLAY_NATIVE_CHOICES.includes(v)) throw new TokenError(`--play-native ${v}: one of ${PLAY_NATIVE_CHOICES.join(', ')}`);
   return v;
+}
+// The files under a host folder as cardPut takes them ([{path, bytes}], '/' between the parts, in name order): what a
+// card mod's release folder holds. A link or another special file is refused, not followed.
+export function dirFiles(dir) {
+  const out = [];
+  const walk = (d, rel) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const p = path.join(d, e.name), r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(p, r);
+      else if (e.isFile()) out.push({ path: r, bytes: new Uint8Array(fs.readFileSync(p)) });
+      else throw new SessionRefused(`--card-dir ${dir}: ${r} is neither a file nor a folder`);
+    }
+  };
+  walk(dir, '');
+  return out;
 }
 class StopEnd extends Error {}          // unwinds a held debug stop at the script's end or a failure there
 // the steps that run at a debug stop (the firmware held inside a tick): reads, pokes, checks, the card, arming, resume
@@ -247,6 +279,11 @@ export function parseToken(t) {
   if ((m = /^scene:(.+)$/.exec(t))) return step('scene', { change: sceneChange(t, m[1]) });
   if (/^scene(?::|$)/.test(t)) throw new TokenError(`${t}: ${SCENE_FORMS}`);
   if ((m = /^(usb|hdmi):(plug|unplug)$/.exec(t))) return step('cable', { port: m[1], action: m[2] });
+  // the computer behind the cable (--usb storage): its eject, and its changes to the card's files
+  if (t === 'usb:eject') return step('usbhost', { action: 'eject' });
+  if ((m = /^usb:put:([^=]+)=(.+)$/.exec(t))) return step('usbhost', { action: 'put', path: m[1], file: m[2] });
+  if ((m = /^usb:(mkdir|rm|rmtree):(.+)$/.exec(t))) return step('usbhost', { action: m[1], path: m[2] });
+  if (/^usb:(eject|put|mkdir|rm|rmtree)(?::|$)/.test(t)) throw new TokenError(`${t}: usb:eject, usb:put:DOS/PATH=LOCAL, usb:mkdir:DOS/PATH, usb:rm:DOS/PATH or usb:rmtree:DOS/PATH`);
   if ((m = /^(usb|hdmi)(?::|$)/.exec(t))) throw new TokenError(`${t}: ${m[1]}:plug or ${m[1]}:unplug`);
   if ((m = /^restart(?::card=(.+))?$/.exec(t))) return step('restart', { card: m[1] ?? null });
   if ((m = /^shot:(?:(hdmi):)?(.+\.png)$/i.exec(t))) return step('shot', { file: m[2], ...(m[1] ? { hdmi: true } : {}) });
@@ -321,7 +358,7 @@ export function parseToken(t) {
     return step('dial', { id: m[1], detents: n });
   }
   if (new RegExp(`^${ID}$`).test(t)) return step('press', { id: t });
-  throw new TokenError(`${t}: not a token (keys and KEY:down|up, hold:KEY[:MS], DIAL:+N|-N, wait:MS, tilt:roll=R[,pitch=P], touch:X,Y[:MS]|X,Y-X2,Y2[:MS]|down:X,Y|move:X,Y|up:X,Y, scene:on|off|KEY=VALUE[,..], usb:plug|unplug, hdmi:plug|unplug, play's WAIT:/EV:/SET:/... tokens, switch:ID=V|+N|-N, power:off, restart[:card=FILE], card:out|in[:2], card:in:2:size=GIB, shot:[hdmi:]FILE.png, read:ADDR:LEN, dump:ADDR:LEN:FILE, write:ADDR=HEX, call:FN[:d0=..,mdr=..,entry=..,stop=..], call:@FILE, setting:ID|NAME, photo[:steps], card-ls, card-get:DOS=LOCAL, exif:DOS, expect:..., trace:PC[@CORE][,PC..][:stack=N]|mem:ADDR:LEN[:r|w|rw]|off, break:..., resume, core:N)`);
+  throw new TokenError(`${t}: not a token (keys and KEY:down|up, hold:KEY[:MS], DIAL:+N|-N, wait:MS, tilt:roll=R[,pitch=P], touch:X,Y[:MS]|X,Y-X2,Y2[:MS]|down:X,Y|move:X,Y|up:X,Y, scene:on|off|KEY=VALUE[,..], usb:plug|unplug|eject|put:DOS/PATH=LOCAL|mkdir:|rm:|rmtree:DOS/PATH, hdmi:plug|unplug, play's WAIT:/EV:/SET:/... tokens, switch:ID=V|+N|-N, power:off, restart[:card=FILE], card:out|in[:2], card:in:2:size=GIB, shot:[hdmi:]FILE.png, read:ADDR:LEN, dump:ADDR:LEN:FILE, write:ADDR=HEX, call:FN[:d0=..,mdr=..,entry=..,stop=..], call:@FILE, setting:ID|NAME, photo[:steps], card-ls, card-get:DOS=LOCAL, exif:DOS, expect:..., trace:PC[@CORE][,PC..][:stack=N]|mem:ADDR:LEN[:r|w|rw]|off, break:..., resume, core:N)`);
 }
 // A call:@FILE token's request: the file's text (name: the file, for the refusals) as a JSON object of the call op's
 // fields (CALL_FILE_KEYS; src/debug/call.mjs checks their values), else TokenError
@@ -387,6 +424,8 @@ export function stepInputs(st, settle = SETTLE_MS) {
     }
     case 'scene': return [{ type: 'scene', change: st.change }];
     case 'cable': return [{ type: st.port, action: st.action }];       // the player's step waits its own lab time
+    case 'usbhost': return st.action === 'put' ? (st.files ?? []).map(({ path: p, data }) => ({ type: 'usb', action: 'put', path: p, data }))
+      : [{ type: 'usb', action: st.action, ...(st.path !== undefined ? { path: st.path } : {}) }];
     case 'read': return [{ type: 'debug', op: 'read', addr: st.addr, size: st.len }];
     case 'setting': return [{ type: 'debug', op: 'setting', setting: st.id ?? st.setting }];
     case 'write': return [{ type: 'debug', op: 'write', addr: st.addr, hex: st.hex }];
@@ -462,7 +501,7 @@ export async function openSession(o = {}) {
   if (o.model && o.model !== MODEL) throw new SessionRefused(`model ${o.model}: the lab in this process is ${MODEL}'s (fixed at its first import; another model needs another process)`);
   const E = await import('../checks/lib/env.mjs');
   const { PatchRefused, patchLine } = await import('../src/fw/patch.mjs');
-  const { startUnloaded, unloadedLine, startSecReady } = await import('../src/lab/patchaudit.mjs');
+  const { startUnloaded, unloadedLine, startSecReady, ModCode, modCodeRange } = await import('../src/lab/patchaudit.mjs');
   const { secReadyLine, secReadyReport } = await import('../src/lab/secready.mjs');
   const { StrictLog, strictOn, strictCache, strictLine } = await import('../src/lab/strict.mjs');
   const { BOUND_NS: APP_BOUND, blockedText } = await import('../src/lab/appwait.mjs');
@@ -498,6 +537,9 @@ export async function openSession(o = {}) {
   const out = o.out ? path.resolve(o.out) : null;
   const local = (p) => path.resolve(out ?? '.', p);
 
+  const usbArg = o.usb ?? 'off';
+  if (!['off', 'storage'].includes(usbArg)) throw new TokenError(`--usb ${usbArg}: off or storage`);
+  if (usbArg === 'storage' && !STORAGE) throw new TokenError(`--usb storage: ${MODEL} has no card with a file system in the lab (S-CARD)`);
   const hdmiArg = o.hdmi ?? 'off';
   if (!['off', 'on'].includes(hdmiArg)) throw new TokenError(`--hdmi ${hdmiArg}: off or on`);
   if (hdmiArg === 'on' && !MODEL_INFO.hdmi) throw new TokenError(`--hdmi on: ${MODEL} has no HDMI port in the lab (src/fw/models.mjs hdmi)`);
@@ -531,7 +573,11 @@ export async function openSession(o = {}) {
       const [w, h] = MODEL_INFO.panels.tft;
       for (const [x, y] of [st.at, ...(st.to ? [st.to] : [])]) if (x >= w || y >= h) throw new TokenError(`${st.text}: ${x},${y} is off ${MODEL}'s panel (0..${w - 1}, 0..${h - 1})`);
     }
-    if (st.kind === 'cable' && st.port === 'usb' && usbRefusal() !== null) throw new TokenError(`${st.text}: ${usbRefusal()}`);
+    if (st.kind === 'usbhost') {
+      if (usbArg !== 'storage') throw new TokenError(`${st.text}: no computer is behind the cable without --usb storage`);
+      if (st.action === 'put') return { ...st, files: usbFiles(st) };
+    }
+    if (st.kind === 'cable' && st.port === 'usb' && usbArg === 'off' && usbRefusal() !== null) throw new TokenError(`${st.text}: ${usbRefusal()}`);
     if (((st.kind === 'cable' && st.port === 'hdmi') || (st.kind === 'shot' && st.hdmi)) && hdmiArg !== 'on') {
       throw new TokenError(`${st.text}: ${MODEL_INFO.hdmi ? 'the session has no HDMI port without --hdmi on' : `${MODEL} has no HDMI port in the lab (src/fw/models.mjs hdmi)`}`);
     }
@@ -586,6 +632,12 @@ export async function openSession(o = {}) {
     return { path: item.slice(0, at), local: item.slice(at + 1) };
   });
   const puts = pairs(o.cardPut, '--card-put'), gets = pairs(o.cardGet, '--card-get');
+  const modCode = (o.modCode ?? []).map((t) => {
+    const r = modCodeRange(t);
+    if (!r) throw new TokenError(`--mod-code ${t}: 0xLO-0xHI`);
+    return r;
+  });
+  if (modCode.length) try { new ModCode(modCode); } catch (e) { if (e instanceof ValueError) throw new TokenError(`--mod-code: ${e.message}`); throw e; }
   // play's --a15 and --device: the A15 guard's mode (auto: under play's bracket guard) and the device shown at the start
   // (the eye sensor's or LV's switch tokens change it later; shot: takes the shown device's frame)
   const a15Arg = o.a15 ?? 'auto', rotateArg = o.rotate ?? 'auto', deviceArg = o.device ?? 'tft', langArg = validateLang(o.lang), osdPolicy = o.osdErrors ?? 'fail', resetPolicy = o.onReset ?? 'fail';
@@ -619,7 +671,7 @@ export async function openSession(o = {}) {
   if (!['tft', 'evf'].includes(deviceArg)) throw new TokenError(`--device ${deviceArg}: tft or evf`);
   if (deviceArg === 'evf' && BY_ID.get('eye').status === 'not-wired') throw new TokenError(`--device evf: ${BY_ID.get('eye').reason} to start on`);
   if (o.main && o.patch?.length) throw new TokenError('--main and --patch exclude each other (--main is the whole change to the main code block)');
-  if ((gets.length || puts.length) && !STORAGE) throw new TokenError(`--card-put / --card-get: ${MODEL} has no card with a file system in the lab (S-CARD)`);
+  if ((gets.length || puts.length || o.cardDir?.length) && !STORAGE) throw new TokenError(`--card-put / --card-dir / --card-get: ${MODEL} has no card with a file system in the lab (S-CARD)`);
 
   // the overlay (as play's: checked against the stock blocks, refused with its reason)
   let fw = null, startAudit = null;
@@ -670,6 +722,17 @@ export async function openSession(o = {}) {
   const putFiles = puts.map(({ path: p, local: l }) => {
     try { return { path: p, bytes: new Uint8Array(fs.readFileSync(l)) }; } catch (e) { throw new SessionRefused(`--card-put ${p}=${l}: cannot read it (${e.code ?? e.message})`); }
   });
+  if (o.cardDir?.length && !o.card) throw new SessionRefused('--card-dir needs --card FILE (a card the firmware formatted: node emu/bin/card.mjs new FILE)');
+  for (const dir of o.cardDir ?? []) {
+    let files;
+    try { files = dirFiles(dir); } catch (e) { if (e instanceof SessionRefused) throw e; throw new SessionRefused(`--card-dir ${dir}: cannot read it (${e.code ?? e.message})`); }
+    if (!files.length) throw new SessionRefused(`--card-dir ${dir}: no file in it`);
+    for (const f of files) {
+      const twice = putFiles.find((x) => x.path.toUpperCase() === f.path.toUpperCase());
+      if (twice) throw new SessionRefused(`--card-dir ${dir}: ${f.path} is put on the card twice`);
+      putFiles.push(f);
+    }
+  }
   let cardFile = o.card ? path.resolve(o.card) : null, card = cardOf(o.card, putFiles);
   // --no-card: the first slot empty at the start (src/lab/storage.mjs, the holder's out); the card is put in by card:in
   if (o.noCard) {
@@ -684,15 +747,15 @@ export async function openSession(o = {}) {
   try { strictLog = o.strict instanceof StrictLog ? o.strict : strictOn(o.strict, process.env) ? new StrictLog({ model: MODEL, cache: strictCache(o.strict, process.env) }) : null; } catch (e) { throw new TokenError(`--${e.message}`); }
   if (strictLog) say(`strict: on (misaligned accesses, stores into the code image, reads of boot-copied or unloaded image words, long interrupt holds, code stored over a cache line's end, unaligned range invalidates, kind-table swaps${strictLog.cacheOpts ? '; the data-cache model: stale cached reads, lost write-backs, stale uncached reads' : ''}; src/lab/strict.mjs)`);
   // the Player's options and env, as play's lab worker makes them (host/labworker.mjs), idle off
-  const a = { ...PLAYER_PARSER, no_browser: true, idle: 'off', debug_api: true, out: out ?? '<out>', no_wait_on_error: true, hdmi: hdmiArg, audio: 'auto', rotate: rotateArg,
+  const a = { ...PLAYER_PARSER, no_browser: true, idle: 'off', debug_api: true, out: out ?? '<out>', no_wait_on_error: true, hdmi: hdmiArg, ...(usbArg !== 'off' ? { usb: usbArg } : {}), audio: 'auto', rotate: rotateArg,
     ...(c3dArg !== 'stand-in' ? { c3d: c3dArg } : {}),
     take: 'auto', cpu2: cpu2Arg, camapp: camappArg, play_native: playNativeArg, creative_dial: o.creativeDial ?? null, held: (o.held ?? []).map(controlId), a15: a15Arg, device: deviceArg, lang: langArg,
     ...(irqArg !== 'any' ? { irq: irqArg } : {}), time: timeArg, ...(insnNs !== null ? { insn_ns: insnNs } : {}) };
   let frame = null, sessionNo = 0, cpu2Said = false;
   if (!timeOpt) say('time: lab (the lab clock moves only by the lab\'s doorbells; machine-owned time, src/dev/sched.mjs, is the default)');
   else if (insnNs !== null) say(`time: machine at ${timeOpt.nsPerInsn} ns per instruction of every core (--insn-ns; A-INSNTIME, A-CORETIME; src/dev/sched.mjs)`);
-  const baseEnv = { rom, resBlock, nand: nandArg === 'bin' || c3dArg === 'native' ? await E.loadNandBin(c3dArg === 'native') : E.loadNand(), createHash: E.createHash, ...E.scpuEnv(),
-    ...(fw ? { patch: fw.summary, patchRanges: fw.changed, stockRom: E.loadImage() } : {}), loaded: o.loaded ?? 'auto', cpuFaults: cpuFaultsArg, ...(secReady ? { secReady } : {}), ...(strictLog ? { strict: strictLog } : { strict: 'off' }),
+  const baseEnv = { rom, resBlock, nand: nandArg === 'bin' || c3dArg === 'native' ? await E.loadNandBin() : E.loadNand(), createHash: E.createHash, ...E.scpuEnv(),
+    ...(fw ? { patch: fw.summary, patchRanges: fw.changed, stockRom: E.loadImage() } : {}), loaded: o.loaded ?? 'auto', ...(modCode.length ? { modCode } : {}), cpuFaults: cpuFaultsArg, ...(secReady ? { secReady } : {}), ...(strictLog ? { strict: strictLog } : { strict: 'off' }),
     deflate: (b, level) => new Uint8Array(zlib.deflateSync(b, { level })), inflate: (b) => new Uint8Array(zlib.inflateSync(b)),
     wallClock: () => Number(process.hrtime.bigint()) / 1e9, debugHost: { holdStop: (r) => holdStop(r), settingNames: () => settingNames(MODEL) },
     onFrame: (w, h, raw, meta) => { frame = { w, h, raw: raw.slice(), sha16: meta.sha16, device: meta.device }; }, onAudio: () => {} };
@@ -700,7 +763,7 @@ export async function openSession(o = {}) {
     ...(out ? { logSink: (name, text) => { const f = path.join(out, `session-${k}${name.slice('session'.length)}`); if (name.endsWith('.jsonl')) fs.appendFileSync(f, text); else fs.writeFileSync(f, text); } } : {}) });
 
   const records = [], pokes = [], harness = [], calls = [], resets = [], errors = [], standins = new Set();
-  let pl = null, failed = null, tasks = new Set(), audit = null, closed = false, lastFrameError = null;
+  let pl = null, failed = null, tasks = new Set(), modTasks = new Set(), audit = null, closed = false, lastFrameError = null;
   // traces and stops: the armed sets (run-time pcs, ranges {addr, len, kind}), the arming steps, the hits' totals; the
   // record whose inputs run now (a stop ends it, resume's takes over), the stop held now and the one the run ended at,
   // where a held stop's tokens come from (run()'s list; else options.atStop), the records completed
@@ -735,6 +798,7 @@ export async function openSession(o = {}) {
   const note = () => {                             // what the run used, kept across sessions
     if (!pl) return;
     for (const x of pl.stand_ins_in_use()) standins.add(x);
+    for (const t of modCode.length ? pl.mod_tasks_doc() : []) modTasks.add(t);
     if (pl.patch_audit) { const d = pl.patch_audit_doc(); for (const t of d.tasks) tasks.add(t); audit = { ...d, tasks: [...tasks] }; }
   };
   // positions: the physical controls' positions a power:off left (src/lab/player.mjs power), which the next session's
@@ -1040,7 +1104,8 @@ export async function openSession(o = {}) {
     const s = pl.session;
     if (st.kind === 'touch') return { gestures: s.lab.gestures.filter((g) => g.lab_ns >= t0).map(({ name, x, y }) => ({ name, x, y })) };
     if (st.kind === 'scene') return { scene: { liveview: !!s.scene?.liveview, preset: s.scene?.preset ?? null } };
-    if (st.kind === 'cable') return { [st.port]: st.port === 'usb' ? { cable: s.usb_cable_in() ? 'in' : 'out' } : s.hdmi_status() };
+    if (st.kind === 'usbhost') return { usb: { cable: s.usb_cable_in() ? 'in' : 'out', ...s.usb_store?.status() } };
+    if (st.kind === 'cable') return { [st.port]: st.port === 'usb' ? { cable: s.usb_cable_in() ? 'in' : 'out', ...s.usb_store?.status() } : s.hdmi_status() };
     if (st.kind === 'card') return { slot: { slot: st.slot, present: !!s.storage?.card_of(st.slot - 1)?.present } };
     return {};
   };
@@ -1171,7 +1236,7 @@ export async function openSession(o = {}) {
   const summary = () => {
     let cardRows = null;
     if (STORAGE) { try { cardRows = listing(); } catch (e) { if (BUG(e)) throw e; cardRows = { error: e.message }; } }
-    return { summary: true, ok: failed === null, model: MODEL, osd_errors_policy: osdPolicy, patch: fw ? patchLine(fw.summary) : null, patch_audit: audit ?? startAudit, stand_ins: [...standins], pokes, harness_inputs: harness, calls, ...(resetPolicy === 'restart' ? { resets } : {}),
+    return { summary: true, ok: failed === null, model: MODEL, osd_errors_policy: osdPolicy, patch: fw ? patchLine(fw.summary) : null, patch_audit: audit ?? startAudit, ...(modCode.length ? { mod_tasks: [...modTasks] } : {}), stand_ins: [...standins], pokes, harness_inputs: harness, calls, ...(resetPolicy === 'restart' ? { resets } : {}),
       card: cardRows, card_file: cardFile, nvram: nv.file, errors: [...errors], steps: records.length, failed, ...(pl?.status_doc?.c3d ? { c3d: pl.status_doc.c3d } : {}), ...(strictLog ? { strict: strictLog.doc() } : {}),
       ...(cpuFaultsArg !== 'strict' ? { cpu_faults: cpuFaultsDoc() } : {}),
       traces: armedLog.length ? { armed: armedLog, now: describe(), counts: Object.fromEntries(hitTotals), hits_dropped: hitsDropped, stops: stopCount } : null, ended_at_stop: ended,
