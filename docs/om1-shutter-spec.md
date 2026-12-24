@@ -773,7 +773,8 @@ S-TAKEOVER); nothing in the lab's behaviour changes. What it shows on E143 v1.9:
    3000 ms through the HLS timer service, callback `0x510860bb`, which posts 0x03000057 and clears it). Timer 3 never
    ran out: the HLS timer service (`0x50ab8d1b`) runs timers under 1000 ms itself, and hands longer ones (its timers
    1..16 as 0x03010030..0x0301003f) to the system timer module through api_system.c (`0x5041fd71`: number, ms; 0 ms
-   stops), which publishes event 0x03010000 | number when one runs out. That module does not run in the lab, so no
+   stops), which publishes event 0x03010000 | number when one runs out (`0x5041fd0d`'s: 0x03000000 | number, the sleep
+   timer among them, hle-gaps/4.7.md 4.7.58). That module does not run in the lab, so no
    application timer of a second or more (timers 1, 3, 4: 3000, 3000, 1000 ms) ever ran out, in camapp 1 as well.
    Publishing 0x03010032 through `0x50025095` clears disp_shooting; S-LONGTIMER does it when the lab time is due.
    With the components running, the shooting screen then comes back after the next mode update (a mode-dial move),

@@ -40,6 +40,7 @@ import { LabError, ValueError, KeyError } from './errors.mjs';
 import { Unported } from '../core/mem.mjs';
 import { HostStopped } from '../machine.mjs';
 import { S } from '../core/cpu.mjs';
+import { PORT_EXPANDER_CHANNEL } from './portexp.mjs';
 import { MODEL, MODEL_INFO, fact } from '../fw/model.mjs';
 import { show } from '../util/show.mjs';
 import { decimalInt, intLiteral } from '../util/parse.mjs';
@@ -213,7 +214,7 @@ function tokenInt(tok, parse) {
 const LIGHT_KEEP = ['n', 'token', 'kind', 'indices', 'messages', 'state_before', 'state_after', 'panels', 'engine_commands', 'errlog',
   'writes', 'seconds', 'control', 'action', 'uiin', 'camseq', 'gestures', 'tp_status', 'touch_posted', 'cafwd', 'mode_dial_index', 'position', 'device',
   'set', 'wait', 'get', 'tp_image', 'held_ms', 'uiin_decoded', 'dial_unread', 'dispq', 'keymap', 'switch', 'info', 'state_from', 'from_state',
-  'ca_posts', 'power_save'];
+  'ca_posts', 'power_save', 'supply_cut'];
 export function light(rec) {
   if (rec === null || rec === undefined) return null;
   const st = rec.state || {};
@@ -697,6 +698,10 @@ export class Player {
     if (MODEL_INFO.boot_drivers) used.push('H-DRVINIT');                                    // the reset path's early driver inits (display.mjs)
     if (fact('mm_init', null)) used.push('H-MMINIT');                                       // the boot chain's stage-3 module init (osd.mjs)
     if (MODEL_INFO.frame_period_us) used.push('A-PERIOD');                                  // a frame period the build keeps nowhere
+    if (this.session?.port_expander) used.push('H-PORTEXPTASK', this.session.sio.devices.get(PORT_EXPANDER_CHANNEL).assumption);
+    const sleep = this.session?.camapp?.sleep;
+    if (sleep?.asleep || sleep?.sleeps.length) used.push('S-STANDBY', 'A-STANDBY-1');
+    if (sleep?.fills) used.push('S-SLEEPFILL');
     if (this.session?.sio) used.push('H-SIOMAP', 'S-SIOIIC', 'A-SIOIIC-1', ...this.session.sio.labels);   // PER_SIO's devices (sio.mjs)
     else if (this.session?.sio_map) used.push('H-SIOMAP');                                   // PER_SIO's channel map alone (play.mjs)
     if (this.session?.ui_out_tid) used.push('H-UIOUTSTART');                                // UI_OUT started (E134, E143)
@@ -1235,6 +1240,7 @@ export class Player {
     const m = this.marks();
     const e0 = s.lab.events.length;
     s.idle_slice(Math.min(target, lab + SLICE_NS));
+    if (s.sleep_over?.()) { this.power_close({}); this.publish_status(); return; }    // the sleep's time limit: the camera is off
     for (const e of s.lab.events.slice(e0)) if (e[0] === 'take') this.idle_taken.set(e[1], (this.idle_taken.get(e[1]) ?? 0) + 1);
     this.after_lab_time(m);
     this.flush_log();
@@ -1332,7 +1338,10 @@ export class Player {
     let rec = null;
     const m = this.replay_m === null ? this.marks() : this.replay_m;
     this.replay_m = null;
-    try { rec = this.run_input(inp); } catch (e) {
+    try {
+      rec = this.run_input(inp);
+      if (rec && this.session?.sleep_over?.()) rec = this.power_close(rec);         // the sleep's time limit: the camera is off
+    } catch (e) {
       if (e instanceof ValueError || e instanceof KeyError || e instanceof RefusedInput) {     // a bad request, not a lab failure
         this.input_error = e instanceof RefusedInput ? e.message : `${e.name}: ${e.message}`;
         this.set_phase('running');
@@ -1550,7 +1559,8 @@ export class Player {
   power_close(rec) {
     const s = this.session;
     const off = s.power_down();
-    if (off !== null) rec.power_off = { lab_ns: off.lab_ns, frames: off.frames, pins: off.pins, ready: off.ready, scpu: off.scpu, request_word: off.request_word, ...(off.follow && { follow: off.follow }), ...(off.shutdown_wait_ns && { shutdown_wait_ns: off.shutdown_wait_ns }) };
+    if (off?.supply_cut) rec.supply_cut = { lab_ns: off.lab_ns, errlog: off.errlog, ...(off.why && { why: off.why }) };
+    else if (off !== null) rec.power_off = { lab_ns: off.lab_ns, frames: off.frames, pins: off.pins, ready: off.ready, scpu: off.scpu, request_word: off.request_word, ...(off.follow && { follow: off.follow }), ...(off.shutdown_wait_ns && { shutdown_wait_ns: off.shutdown_wait_ns }) };
     // the physical controls stay where they are while the camera is off: the next power-on (control power) starts
     // there; a restart or camapp is a fresh start at the idle positions
     this.off_positions = s.positions();

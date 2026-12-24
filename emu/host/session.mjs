@@ -924,6 +924,11 @@ export async function openSession(o = {}) {
           rec.power_save = last.record.power_save;
           if (rec.power_save.not_saved) say(`${st.text}: ${rec.power_save.not_saved}`);
         }
+        // a power-off followed to the supply cut (src/lab/power.mjs SupplyCut): the lever's, or a sleep's at its limit
+        if (last?.record?.supply_cut) {
+          rec.supply_cut = last.record.supply_cut;
+          if (rec.supply_cut.why) say(`${st.text}: the camera powered itself off (${rec.supply_cut.why})`);
+        }
         if (st.kind === 'token' && HARNESS_TOKEN.test(st.token)) harness.push({ step: rec.step, token: st.token });
         if (rec.ok && pl.session) Object.assign(rec, inputState(st, t0));
         // play's GET: and SET: (by id or by name): the setting with its name, and what the Player's record read
