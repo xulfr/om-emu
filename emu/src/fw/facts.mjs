@@ -3457,6 +3457,31 @@ export function exifShot(img) {
   };
 }
 
+// The peripheral rails' power control, PER_PCNT, that a body's lens power-on asks for its power (fact 'rail_control',
+// src/lab/rails.mjs; docs/hle-gaps/4.4.md 4.4.16): init, the called function, right after another's end, that names its
+// queue QPERPCONT (E148 0x60070c86 at run time, called by the boot, the load 0x60070d37), task, the static task whose
+// entry is the next after it (0x60070e3e), and sio_regs [table, stride], the serial driver's register addresses by
+// channel index, from its receive enable `extbu d0; udfu01 N,d0; mov d0,a0; add TABLE,a0; mov (a0),a1; mov (a0),a0;
+// mov (a0),d0; or 0x100,d0; mov d0,(a1)` (0x600729c0). undefined without the queue's name
+const RAIL_QUEUE = 'QPERPCONT', RAIL_SPAN = 0x200;
+const SIO_ROW = [[0x14, 0xf9, 0x14], [0xf1, 0xe0, 0xfc, 0xd0], [0xf0, 0x04, 0xf0, 0x00, 0x70, 0xfa, 0xe4, 0x00, 0x01, 0x61]];
+export function railControl(img, kcb) {
+  const { base } = imageBase(img), names = findString(img, RAIL_QUEUE, { nul: true }).map((o) => (base + o) >>> 0);
+  if (!names.length) return undefined;
+  const loads = [];
+  for (let p = img.indexOf(0xfc); p >= 0 && p + 6 <= img.length; p = img.indexOf(0xfc, p + 1)) if (names.includes(loadAt(img, p))) loads.push(p);
+  if (loads.length !== 1) throw new Error(`railControl: ${loads.length} loads of ${RAIL_QUEUE}, want one`);
+  const at = loads[0], calls = callsWhere(img, (t) => t < at && at - t <= RAIL_SPAN && isRet(img, t - 3)), init = Math.max(...calls.map((c) => c.to));
+  const tasks = taskRows(img, kcb, 'railControl').map((r) => r.entry).filter((e) => e - 0x50000000 > at && e - 0x50000000 - at <= RAIL_SPAN);
+  if (!calls.length || tasks.length !== 1) throw new Error(`railControl: ${calls.length} calls of the init before ${h8(0x50000000 + at)} and ${tasks.length} static tasks after it, want some and one`);
+  const rows = [];
+  for (let p = img.indexOf(0x14); p >= 0 && p + 22 <= img.length; p = img.indexOf(0x14, p + 1)) {
+    if (bytesAt(img, p, SIO_ROW[0]) && bytesAt(img, p + 4, SIO_ROW[1]) && bytesAt(img, p + 12, SIO_ROW[2])) rows.push([u32(img, p + 8), img[p + 3]]);
+  }
+  if (rows.length !== 1) throw new Error(`railControl: ${rows.length} receive enables of the serial driver, want one`);
+  return { init: 0x50000000 + init, task: tasks[0], sio_regs: rows[0] };
+}
+
 // The lens driver's entry points and flags that the native lens runs (fact 'lens_driver', src/lab/lens.mjs; docs/
 // hle-gaps/4.4.md 4.4.2), read at the port's places of E143's CPU 0 kcb (KCB0_E143), OlyTaSt (OLYTAST_E143), OlyQeRd
 // (OLYQERD_E143) and LENS_COMMAND's queue-id word (LENS_COMMAND_QUEUE_E143 0x60043226, the module queue 0x31 of the
@@ -3510,7 +3535,7 @@ function isReceive(img, p, qerd) {
 }
 export function lensDriver(img, { kcb, taSt, qerd, commandQueue }) {
   const { base } = imageBase(img), rows = taskRows(img, kcb, 'lensDriver'), byId = new Map(rows.map((r) => [r.id, r.entry]));
-  // the boot's starts: the name's load right after `movhu (W),d0; [mov imm32,a2;] exth d0; call OlyTaSt`
+  // the boot's starts: the name's load right after `movhu (W),d0; [mov imm32,a2 or a3;] exth d0; call OlyTaSt`
   const names = ['LENS_MAIN', 'LENS_ASKDATA'], addr = new Map(names.flatMap((n) => findString(img, n, { nul: true, after: true }).map((o) => [(base + o) >>> 0, n])));
   // one walk of the fc-prefixed instructions: the names' loads, LENS_COMMAND's queue word's loads and the getter-clearer
   // pairs of a byte (the ready byte's candidates) and the getter pairs of a halfword and the byte after it (the lock's)
@@ -3527,7 +3552,7 @@ export function lensDriver(img, { kcb, taSt, qerd, commandQueue }) {
     for (const p of loads.get(name)) {
       const c = [5, 7].map((len) => [p - len, callAt(img, p - len)]).find(([at, x]) => x?.len === p - at && 0x50000000 + x.to === taSt);
       if (!c || img[c[0] - 1] !== 0x18) continue;
-      const w = [c[0] - 7, c[0] - 13].find((q) => bytesAt(img, q, [0xfc, 0xac]) && (q === c[0] - 7 || bytesAt(img, q + 6, [0xfc, 0xde])));
+      const w = [c[0] - 7, c[0] - 13].find((q) => bytesAt(img, q, [0xfc, 0xac]) && (q === c[0] - 7 || (img[q + 6] === 0xfc && (img[q + 7] === 0xde || img[q + 7] === 0xdf))));
       if (w !== undefined) found.push({ at: w, word: u32(img, w + 2) });
     }
     if (found.length > 1) throw new Error(`lensDriver: ${found.length} starts of ${name} (${found.map((f) => h8(0x50000000 + f.at)).join(', ')}), want one`);
@@ -3537,9 +3562,12 @@ export function lensDriver(img, { kcb, taSt, qerd, commandQueue }) {
   };
   const main = start('LENS_MAIN'), ask = start('LENS_ASKDATA');
   if (!main || !ask) return undefined;
-  // the module init: `call I,[],8; mov T,a0; call` before LENS_MAIN's start
-  const init = callAt(img, main.at - 20);
-  if (init?.len !== 7 || !bytesAt(img, main.at - 13, [0xfc, 0xdc]) || callAt(img, main.at - 7)?.len !== 7) return undefined;
+  // the module init: `call I,[],8; mov T,a0; call` before LENS_MAIN's start, T an immediate or, as E148 has it, a data
+  // register the trace's text was loaded into before (`mov d2,a0`). E129, E132 and E145 have that second form and more
+  // than one candidate for a task or a flag below (X): what theirs are is not read, so no lens driver is given for them
+  const later = !bytesAt(img, main.at - 13, [0xfc, 0xdc]);
+  const init = [[20, 13, [0xfc, 0xdc]], [16, 9, [0xf1, 0xe8]]].filter(([, load, pat]) => bytesAt(img, main.at - load, pat)).map(([at]) => callAt(img, main.at - at))[0];
+  if (init?.len !== 7 || callAt(img, main.at - 7)?.len !== 7) return undefined;
   // the receives: LENS_MAIN's queue (its entry's first receive), and the task that runs to LENS_COMMAND's
   const e = main.entry - 0x50000000;
   let q = e;
@@ -3547,6 +3575,7 @@ export function lensDriver(img, { kcb, taSt, qerd, commandQueue }) {
   if (!isReceive(img, q, qerd)) return undefined;
   const exec = u32(img, q + 2), sites = commandLoads.filter((p) => isReceive(img, p, qerd));
   const command = rows.filter(({ entry }) => { const t = entry - 0x50000000; return sites.some((at) => at > t && at - t <= LENS_TASK_SPAN && runsTo(img, t, at)); });
+  if (command.length > 1 && later) return undefined;
   if (command.length > 1) throw new Error(`lensDriver: ${command.length} static tasks (${command.map((r) => h8(r.entry)).join(', ')}) run to a receive on LENS_COMMAND's queue ${h8(commandQueue)}, want one`);
   // USTART_L's calls: `call C; mov T,a0; call; call V`, V ending right before LENS_MAIN's entry
   const vars = !isRet(img, e - 3) ? [] : callsWhere(img, (t) => t < e && e - t <= LENS_VARS_SPAN && runsTo(img, t, e - 3))
@@ -3571,6 +3600,7 @@ export function lensDriver(img, { kcb, taSt, qerd, commandQueue }) {
     for (let k = c + 1; k < c + LOCK_SPAN; k++) if (img[k] === 0x00 && callAt(img, k + 1)?.to === att) return true;
     return false;
   })).map((o) => u32(img, o + 2));
+  if (locks.length > 1 && later) return undefined;
   if (locks.length > 1) throw new Error(`lensDriver: ${locks.length} lens lock halfwords (${locks.map(h8).join(', ')}), want one`);
   // the lens caches' NAND: the table's rows that follow one another
   const t = oneAt(img, LENS_CACHE_TABLE, 'lensDriver', 'lens-cache table reads');
@@ -8873,6 +8903,8 @@ export function readPlacedFacts({ img, at }) {
   const lensQueue = at(LENS_COMMAND_QUEUE_E143);
   const lens = kcb !== null && taSt !== null && qerd !== null && lensQueue !== null ? lensDriver(img, { kcb, taSt, qerd, commandQueue: lensQueue }) : undefined;
   if (lens !== undefined) facts.lens_driver = lens;
+  const rails = lens !== undefined ? railControl(img, kcb) : undefined;
+  if (rails !== undefined) facts.rail_control = rails;
   const recF = kcb !== null ? recFile(img, kcb) : undefined, rec = recF ?? (kcb !== null ? recFileQueue(img, kcb) ?? recFileInline(img, kcb) : undefined);
   if (rec !== undefined) facts.rec_file = rec;
   // the E118 family's REC version (recFileFrame: REC_FILE on its queue alone, the file context in the record's frame)
@@ -9280,6 +9312,85 @@ export function placedRulePlaces(facts, e143, place) {
     for (const [v, t] of to) out.set(v, { to: claims.indexOf(t) === claims.lastIndexOf(t) ? t : null, how: 'component-method' });
   }
   return out;
+}
+
+// The C-AF lock-on (src/lab/caf.mjs; docs/hle-gaps/4.4.md 4.4.15): the focus library's own functions that decide, frame
+// by frame, whether continuous AF follows a jump of the subject or holds the lens, by the "C-AF Sensitivity" setting,
+// and the line fit of the last frames they compare the frame with. D unless tagged, from E148's code (run-time
+// addresses here; its focus library is linked in one piece at 0x60708000 on):
+// - init and exec are the functions that print "lock_on_init" and "lock_on_exec start" (0x607199e3, the level
+//   in d0; 0x60719caf, the frame in a0): a function's entry is the nearest call target at or before the site
+// - state: the words those two print under their own names, each `movbu (S),d0` or `movhu (S),d0` right before the
+//   name's load; level, init's `movbu d2,(L); extb d2; cmp -2,d2` (0x60719a50)
+// - now: the time (us) asked right before the traces "stop", "start" and "continue" of exec's body (0x6074db5b)
+// - depth: the focus depth in lens pulses, exec's last call before it reads pulse_mag_th_plus (0x60734740); kind: the
+//   lens's class, depth's first call (0x60733ab0); corrected: the first call of the function that takes the frame's
+//   distance from the prediction, the second call after each "p-dest" trace that carries on to it (0x6071a52e, its
+//   0x60735751: whether the positions need the correction by the lens's zoom step)
+// - the frame's end, one run of calls in the focus library's calculation task (0x6074b765..0x6074b7ae, CAF_FRAME): push
+//   (the record into the ring of 16), list (its records, newest first), restart (the fit left, on a record that asks
+//   for it), status (the shot's own words), current (the fit in use), fit, commit
+// - clear_ring: the function that clears the count word `list` reads and the next (0x6071deba); set_record, right after
+//   it, keeps the pointer `push` copies from (0x6071deca); clear_fit: the call after clear_ring's in C-AF's reset
+//   (0x6071a721)
+// Functions in the disassembly notation, words as run-time addresses. undefined on an image without the two names (the
+// rule was read on E148 alone; the other bodies: ?); throws where a part is not found once.
+const CAF_FRAME = [0xdd, null, null, null, null, 0xc0, 0x08, 0x5c, null, 0x80, 0x10, 0xdd, null, null, null, null, 0xc0, 0x08, 0x93, 0xf0, 0x07, 0xf8, 0x41, 0x6e, 0xa0, 0x01, 0xc9, 0x09,
+  0xdd, null, null, null, null, 0x00, 0x04, 0xdd, null, null, null, null, 0x00, 0x00, 0x92, 0xdd, null, null, null, null, 0x00, 0x04, 0xf1, 0xd1, 0x4e, 0x04, 0x58, null, 0x9d, 0x98,
+  0xdd, null, null, null, null, 0xf0, 0x54, 0xf1, 0xec, 0xdd, null, null, null, null, 0xe0, 0x10];
+const CAF_FRAME_CALLS = { push: 0, list: 11, restart: 28, status: 35, current: 43, fit: 58, commit: 67 };
+const CAF_STATE = { need: ['is_need_execute', 0xa8], hold_ms: ['lock_on_time', 0xac], th_plus: ['pulse_mag_th_plus', 0xa8], th_minus: ['pulse_mag_th_minus', 0xa8],
+  line_valid: ['s:is_1D_valid', 0xa8], holding: ['s:is_execute', 0xa8], status: ['s:status', 0xa8] };
+const CAF_ENTRY_SPAN = 0x200, CAF_EXEC_SPAN = 0xC00;
+export function cafLockOn(img) {
+  const rule = 'cafLockOn', D = (o) => 0x50000000 + o;
+  const names = [...Object.values(CAF_STATE).map(([n]) => n), 'lock_on_init', 'lock_on_exec start', 'stop', 'start', 'continue', 'p-dest'];
+  if (!hasString(img, 'lock_on_init') || !hasString(img, 'lock_on_exec start')) return undefined;
+  const { base } = imageBase(img), addr = new Map(names.flatMap((n) => findString(img, n).map((o) => [(base + o) >>> 0, n])));
+  const sites = new Map(names.map((n) => [n, []]));
+  for (let p = img.indexOf(0xfc); p >= 0; p = img.indexOf(0xfc, p + 1)) {
+    const v = loadAt(img, p);
+    if (v !== null && addr.has(v)) sites.get(addr.get(v)).push(p);
+  }
+  const one = (list, what) => { if (list.length !== 1) throw new Error(`${rule}: ${list.length} ${what} (${list.map((o) => h8(D(o))).join(', ')}), want one`); return list[0]; };
+  const same = (list, what) => one([...new Set(list)], what);
+  const entry = (name) => {
+    const site = one(sites.get(name), `loads of "${name}"`), to = callsWhere(img, (t) => t <= site && site - t < CAF_ENTRY_SPAN).map((c) => c.to);
+    if (!to.length) throw new Error(`${rule}: no function entry before the load of "${name}" at ${h8(D(site))}`);
+    return to.reduce((a, b) => Math.max(a, b));
+  };
+  const init = entry('lock_on_init'), exec = entry('lock_on_exec start'), inExec = (p) => p > exec && p - exec < CAF_EXEC_SPAN;
+  const state = Object.fromEntries(Object.entries(CAF_STATE).map(([key, [name, op]]) => {
+    const at = one(sites.get(name).filter((p) => (inExec(p) || (p > init && p - init < CAF_ENTRY_SPAN)) && bytesAt(img, p - 6, [0xfc, op])), `prints of "${name}"`);
+    return [key, u32(img, at - 4)];
+  }));
+  const lv = oneAt(img, [0xfc, 0x8a, null, null, null, null, 0x12, 0xaa, 0xfe], rule, 'level stores', init, init + CAF_ENTRY_SPAN);
+  if (lv === null) throw new Error(`${rule}: no store of the level in ${h8(D(init))}`);
+  state.level = u32(img, lv + 2);
+  const now = same(['stop', 'start', 'continue'].map((n) => { const p = one(sites.get(n).filter(inExec), `traces "${n}"`); return callAt(img, p - 7)?.to; }), 'time functions before the traces');
+  if (now === undefined) throw new Error(`${rule}: no call before the traces of ${h8(D(exec))}`);
+  const depthAt = oneAt(img, [0xdd, null, null, null, null, 0x80, 0x18, 0xfc, 0xa9, ...le32(state.th_plus)], rule, 'depth calls', exec, exec + CAF_EXEC_SPAN);
+  if (depthAt === null) throw new Error(`${rule}: no focus depth in ${h8(D(exec))}`);
+  const depth = callAt(img, depthAt).to, kind = callAt(img, depth)?.to;
+  // the prediction's distance: past the trace's own call, the next call but the lock-on's own small ones
+  const dist = one(sites.get('p-dest').filter(inExec).flatMap((p) => {
+    const out = [];
+    for (let q = p + 6; q < p + 48;) { const c = callAt(img, q); if (c) out.push(c.to); q += c?.len ?? insnLength(img[q], img[q + 1]); }
+    return out;
+  }).filter((t, k, all) => all.indexOf(t) === k && bytesAt(img, t, [0x43, 0x04, 0x86, 0xf1, 0xe2, 0xdd])), 'prediction distances');
+  const f = oneAt(img, CAF_FRAME, rule, 'ends of the frame');
+  if (f === null) throw new Error(`${rule}: no end of the frame`);
+  const frame = Object.fromEntries(Object.entries(CAF_FRAME_CALLS).map(([k, o]) => [k, callAt(img, f + o).to]));
+  if (!bytesAt(img, frame.list, [0xfc, 0xa5])) throw new Error(`${rule}: ${h8(D(frame.list))} does not read the ring's count`);
+  const count = u32(img, frame.list + 2);
+  const clear = oneAt(img, [0x00, 0xfc, 0x81, ...le32(count), 0xfc, 0x81, ...le32(count + 4), 0xde, 0x00, 0x00, 0xfc, 0x80, ...le32(count - 4), 0xde], rule, 'clears of the ring');
+  if (clear === null || !bytesAt(img, frame.push, [0xfc, 0xa1, ...le32(count - 4)])) throw new Error(`${rule}: the ring's clear and record pointer are not in the form read`);
+  const clearFit = same(callsWhere(img, (t) => t === clear).map((c) => callAt(img, c.at + c.len)?.to).filter((t) => t !== undefined), 'calls after the ring\'s clear');
+  if (kind === undefined) throw new Error(`${rule}: no lens class in ${h8(D(depth))}`);
+  return {
+    init: D(init), exec: D(exec), now: D(now), depth: D(depth), kind: D(kind), corrected: D(callAt(img, dist + 5).to),
+    clear_ring: D(clear), set_record: D(clear + 16), clear_fit: D(clearFit), ...Object.fromEntries(Object.entries(frame).map(([k, o]) => [k, D(o)])), state,
+  };
 }
 
 // USB Storage (src/lab/usbstore.mjs; docs/hle-gaps/4.10.md 4.10.7), read from the image when a session asks for it, so

@@ -93,11 +93,28 @@ export class SioBus {
     lab.hook(this.f.tx_start, (h, r) => this._tx_start(h, r), 'S-SIOIIC transfer start');
     lab.lt.idle_steps.push(() => this.idle_step());
   }
+  // a device on a further channel of a bus brought up already (the power IC's, src/lab/rails.mjs, on a body whose
+  // sio_devices the bus serves). Two channels can have one controller index (E144's and E148's 11 and 12, D: the channel
+  // map): their devices then need an address each, by which a transfer finds its own (route)
+  attach(channel, device) {
+    if (this.devices.has(channel)) throw new SioError(`S-SIOIIC: two devices on channel ${channel}`);
+    const index = this.sim().read(this.sim().u32(this.f.channels) + 2 * channel, 1)[0], shared = this.channelsAt(index);
+    const addresses = [...shared.map((ch) => this.devices.get(ch)), device].map((d) => d.address);
+    if (shared.length && (addresses.includes(undefined) || new Set(addresses).size !== addresses.length)) {
+      throw new SioError(`S-SIOIIC: channels ${[...shared, channel].join(', ')} share the controller index ${index} and their devices have no address each`);
+    }
+    this.devices.set(channel, device);
+    this.indices[channel] = index;
+  }
   fail(r, what) { throw new SioError(`S-SIOIIC: ${what} from ${where(r.mdr)}`); }
-  // the PER_SIO channel served at a controller index, or null (the channel map H-SIOMAP set)
-  channel(index) {
-    for (const [ch, i] of Object.entries(this.indices)) if (i === index) return Number(ch);
-    return null;
+  // the PER_SIO channels served at a controller index (the channel map H-SIOMAP set), and the first of them or null
+  channelsAt(index) { return Object.entries(this.indices).filter(([, i]) => i === index).map(([ch]) => Number(ch)); }
+  channel(index) { return this.channelsAt(index)[0] ?? null; }
+  // the channel a transfer at a controller index is for: where channels share the index, the one whose device has the
+  // first segment's address; null where none has
+  route(index, addr) {
+    const at = this.channelsAt(index);
+    return at.length > 1 ? at.find((ch) => this.devices.get(ch).address === addr) ?? null : at[0] ?? null;
   }
   _rx_start(h, r) {
     const index = r.d0 & 0xFF, ch = this.channel(index);
@@ -109,9 +126,10 @@ export class SioBus {
     h.finish(r, { d0: 0 });               // the IIC layer does not read it (D)
   }
   _tx_start(h, r) {
-    const index = r.d0 & 0xFF, ch = this.channel(index);
+    const index = r.d0 & 0xFF;
+    let ch = this.channel(index);
     if (ch === null) return this.lab.passthrough(r);
-    const sim = this.sim(), n = r.d1 & 0xFFFF, dev = this.devices.get(ch);
+    const sim = this.sim(), n = r.d1 & 0xFFFF;
     if ((r.a1 & 0xFF) !== 0) this.fail(r, `a polled transfer (a1 ${r.a1 & 0xFF}) on channel ${ch}: only the start the controller's interrupt ends is modelled`);
     if (!n || !r.a0) this.fail(r, `a transfer of ${n} bytes from ${where(r.a0)} on channel ${ch}`);
     const tx = sim.read(r.a0 >>> 0, n).slice(), list = sim.u32(this.f.restart + 4 * index), cuts = [];
@@ -124,6 +142,9 @@ export class SioBus {
     this.rx.delete(index);
     let parts, got = null;
     try { parts = iicSegments(tx, cuts, rx !== null); } catch (e) { if (e instanceof SioError) this.fail(r, `${e.message} on channel ${ch}`); throw e; }
+    ch = this.route(index, parts[0].addr);
+    if (ch === null) this.fail(r, `a transfer to address 0x${parts[0].addr.toString(16)}, which no device of channels ${this.channelsAt(index).join(', ')} has,`);
+    const dev = this.devices.get(ch);
     for (const { addr, read, data } of parts) {
       if (!read) { dev.write(addr, data); segments.push({ addr, write: bytesHex(data) }); continue; }
       got = Uint8Array.from(dev.read(addr, rx.count));
