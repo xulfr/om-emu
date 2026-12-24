@@ -2134,6 +2134,7 @@ export class CamApp {
     }, 'S-MODACK');
     this.sleep = Standby.of(this.s);                                               // S-STANDBY, S-SLEEPFILL
     this.sleep?.install();
+    this.s.supply_watch();                                                         // H-POWER to the supply cut
     lab.queue_note = (q) => this.modpost_note(q);                                  // the blocked-send guard's
     const own = lab._sync_send.bind(lab);
     lab._sync_send = (h, r) => {

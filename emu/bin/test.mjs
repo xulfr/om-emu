@@ -2586,6 +2586,17 @@ if (take("the firmware's reset request")) {
     bad += r.status === 0 ? 0 : 1;
   }
 }
+// a session that starts the camera again on that request (test_verdicts.mjs restart, host/session.mjs onReset)
+await group('a session\'s restart on the firmware\'s reset request', async () => {
+  let ok = true;
+  for (const [m, run] of ['E143', 'E144', 'E148'].map((x) => [x, spawnPool(process.execPath, [new URL('../test/test_verdicts.mjs', import.meta.url).pathname, 'restart'], { env: { ...process.env, OM_EMU_MODEL: x } })])) {
+    const r = await run, lines = `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().split('\n');
+    console.log(`a session's restart on a reset (${m}): ${lines[0].replace(/^verdicts /, '')}${r.status === 0 ? '' : ' FAILED'}`);
+    if (r.status !== 0) { ok = false; lines.slice(1).forEach((l) => console.log('  ', l)); }
+  }
+  return ok;
+});
+
 // --cpu-faults report (test_verdicts.mjs nmi, src/lab/nmi.mjs): an injected misaligned load, unmapped load and unknown
 // opcode each end with the firmware's own NMI report, in a process per body: E143, E146, E147, the compact map's E144
 // and E118, whose reporter names no class (every other ported body by OM_EMU_MODEL, by hand)

@@ -3499,8 +3499,13 @@ export class PlaySession extends N.NavSession {
   }
   // unplug: the unplug with the lever off from a session kept on (unplug_power_watch); the follow armed once stays
   // armed for the session (a later lever's off with the cable out takes it, its marks taken again)
+  supply_watch() {
+    if (POWER_CUT === null) return;
+    this.supply_cut = new SupplyCut(this, POWER_CUT);
+    this.supply_cut.watch();
+  }
   power_arm(unplug = false) {
-    if (POWER_CUT && !unplug) { (this.supply_cut ??= new SupplyCut(this, POWER_CUT)).arm(); return null; }
+    if (POWER_CUT && !unplug) { this.supply_cut.arm(); return null; }
     if (!this.power_runs() || (!unplug && this.usb_cable_in())) return null;
     if (!this.power_off?.follow) this.power_off = new PowerOff(this, POWER_OFF, { follow: true });
     this.power_off.arm(true);
@@ -3525,7 +3530,7 @@ export class PlaySession extends N.NavSession {
   // not_saved: the statement, only without the call}, or null (no S-NVRAM, or the power-off runs natively)
   power_save_arm() {
     const lab = this.lab, nv = lab.store_log.nvram;
-    if ((!nv && !this.supply_cut) || this.power_runs()) return;
+    if ((!nv && !POWER_CUT) || this.power_runs()) return;
     this.power_save = { called: null, n0: nv?.saves.length };
     const call = (r) => { this.power_save.called ??= h8(disasm(r.mdr)); };
     if (nv) lab.observe(MM.FLASH_SAVE, (l, r) => call(r), 'obs-power-save');
@@ -3541,7 +3546,9 @@ export class PlaySession extends N.NavSession {
     return { called: ps.called, saved: lab.store_log.nvram.saves.slice(ps.n0).some((x) => x.store === 'M'), lab_ns: lab.lab_time() - t0,
       ...(ps.called === null ? { not_saved: `the application did not save its settings within ${POWER_SAVE_MS / 1000} s of the power lever's off (${(this.camapp?.recording ?? null) !== null ? 'a movie was being recorded; ' : ''}S-NVRAM): what was changed since its last save is not kept` } : {}) };
   }
+  own_power_off() { return !!this.supply_cut?.own; }
   power_down() {
+    if (this.own_power_off()) return this.supply_cut.own_record();
     if (this.sleep_over()) this.cut = { ...this.supply_cut.run(() => true, 0), why: 'the sleep\'s time limit' };
     if (this.cut) return this.cut;
     if (!this.power_runs()) return null;

@@ -70,6 +70,7 @@
 //   H-SCPUPOLL  after its 0x85 the MN polls pin 102 in a loop until the sub-CPU drops it, without an idle point (D):
 //               at each poll the sub-CPU acts as at an idle point (A-SCPUDEV-1, A-SCPUM4-1), until the pin is low.
 //               On the camera it runs beside the MN; the lab gives it the MN's poll as its point to act (I)
+import { BOARD } from '../fw/board.mjs';
 import { MODEL, MODEL_INFO, fact } from '../fw/model.mjs';
 import { POWER_OFF_E143, POWER_OFF_LIB, POWER_LATER_E143 } from '../fw/facts.mjs';
 import * as IRQ from './irq.mjs';
@@ -538,17 +539,31 @@ export const POWER_CUT = cutFacts();
 export class SupplyCut {
   constructor(session, f) {
     this.s = session; this.lab = session.lab; this.f = f;
-    this.running = false; this.marks = null;
+    this.running = false; this.own = false; this.marks = null;
   }
-  arm() {
-    const lab = this.lab, end = disasm(this.f.end);
-    if (this.marks === null) lab.hook(end, (h, r) => {
-      if (!this.running) throw new PowerError(`H-POWER: the power-off's last step ${h8(this.f.end)} was reached while the lab was not following a power-off`);
-      this.psw = r.psw ?? null;
-      throw new SequenceEnd();
+  // from the session's start: the firmware also powers the camera off by itself (own: its job after a factory reset,
+  // or a card mod's request). The error that ends the step may be wrapped on its way: own_power_off says what it was,
+  // and the Player closes the session as at the lever's off
+  watch() {
+    this.lab.hook(disasm(this.f.end), () => {
+      if (this.running) throw new SequenceEnd();
+      this.own = true;
+      throw new FirmwareError(`H-POWER: the firmware powered the camera off (${h8(this.f.end)})`);
     }, 'H-POWER (the supply cut)');
-    this.marks = { t0: lab.lab_time(), e0: lab.kernel.errors.length };
   }
+  arm() { this.marks = { t0: this.lab.lab_time(), e0: this.lab.kernel.errors.length }; }
+  // the seconds of the sub-CPU block's alarm that runs at the cut, which starts the camera again (the firmware's
+  // power-off with a restart sets 1 s; 4.7.59), or null: the camera stays off
+  alarm_s() {
+    const { reg } = this.lab.sim.m.devices.scpu, on = BOARD.scpu.alarm_words.find(({ ctl }) => reg[ctl >> 2] & 1);
+    return on === undefined ? null : reg[on.compare >> 2];
+  }
+  record(t0, errlog) {
+    const alarm_s = this.alarm_s();
+    return { supply_cut: true, lab_ns: [t0, this.lab.lab_time()], errlog, ...(alarm_s !== null && { alarm_s }) };
+  }
+  // the record of a power-off the lab did not follow from its start
+  own_record() { return { ...this.record(this.lab.lab_time(), []), why: 'the firmware\'s own power-off' }; }
   // lab time from the lever's step to the supply cut; saved: () => whether the application's settings save was called,
   // which is where a power-off that does come has come within save_ms
   run(saved, save_ms) {
@@ -578,7 +593,7 @@ export class SupplyCut {
     const logged = errlog.filter(([c]) => !EXPECTED_ERRLOG.has(c)).map(([c, , , caller]) => `${h8(c)} from ${caller}`).join('; ');
     if (!ended) throw new PowerError(`H-POWER: the power-off had not reached the supply cut (${h8(this.f.end)}) ${save_ms + POWER_OFF_MS} ms after the lever's off; errlog ${logged || 'none'}; tasks ${JSON.stringify([...lab.task_states()])}`);
     if (logged) throw new PowerError(`H-POWER: firmware error log in the power-off: ${logged}`);
-    return { supply_cut: true, lab_ns: [t0, lab.lab_time()], errlog: errlog.map(([c]) => h8(c)) };
+    return this.record(t0, errlog.map(([c]) => h8(c)));
   }
 }
 const CUT_SLICE_MS = 20;

@@ -1618,7 +1618,11 @@ core), their lab time, the events fired and the wakes; session.json's args recor
 log needs the same `--time` again (refused otherwise), and replays its inputs at exactly their logged lab times
 (H-LABWAIT). `--strict on|off` (absent: `OM_STRICT`) reports the strict classes (Patch overlays, Strict mode) under the
 summary's `strict`. `--osd-errors fail|report`: a step in which the OSD engine refused a picture fails (`fail`, the
-default) or only lists the refusals (`report`, below). `--card FILE` is the card in the first slot, kept in FILE as
+default) or only lists the refusals (`report`, below). `--on-reset fail|restart`: a step in which the firmware asks for
+the camera's reset (the sub-CPU's watchdog set to 1 s, or a wait for it) fails (`fail`, the default: a crash ends that
+way too), or the camera starts again within the step (`restart`; also after a power-off that left the start alarm on): the card, `--nvram`'s settings and the dials stay, the
+rest of the step is dropped, and the step's `reset` and the summary's `resets` say who asked (A-RESET-1, 4.7.59). A
+reset asked for before the start is done fails under both. `--card FILE` is the card in the first slot, kept in FILE as
 play's `OM_EMU_CARD` keeps it: **the file is written back in place** at each session's end if the firmware wrote to it
 (copy it first to keep the original); without `--card` a blank card in memory that the firmware formats at the first
 start and that stays in the slot for the whole run. `--no-card` starts with the first slot empty (the card, `--card`'s
