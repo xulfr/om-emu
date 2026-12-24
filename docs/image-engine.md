@@ -8,8 +8,8 @@ follows his Python line for line and gives the same result and state on every ca
 (`tools/fenykl/README.md`).
 
 Two bodies are wired: the jobs of the E-M5 III (E137, 0 to 10) and of the OM-5 Mark II (E148, 0 to 18) run through the
-firmware's own code (`emu/host/dspjob.mjs`). No lab session reaches a job by itself yet, because the paths that submit jobs (focus
-stacking, Live Composite, High Res Shot, the hardware copy) are stood in or not run.
+firmware's own code (`emu/host/dspjob.mjs`). No lab session reaches a job by itself yet, because the paths that submit jobs
+(focus stacking, Live Composite, High Res Shot, the hardware copy) are stood in or not run.
 
 ## How a job runs
 
