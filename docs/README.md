@@ -13,7 +13,7 @@ or its harness chooses to behave, treat it as the model's assumption, not as har
 | [hle-gaps.md](hle-gaps.md) | what a complete HLE of E143 still lacks below the camera application, block by block (firmware footprint, seam, dependencies, code size and coverage, effort, first step), the order of the work, and the shutter mechanism across bodies; an index of the chapter files in [hle-gaps/](hle-gaps/), section N.M... in `hle-gaps/N.md` (chapter 4's 4.B... in `hle-gaps/4.B.md`) |
 | [model-survey.md](model-survey.md) | every body the vendor's updater API serves (33, E100-E148), what each shares with E143 and E144, and where each ported body stands |
 | [firmware-container.md](firmware-container.md) | fetching firmware from the updater API, the `.BIN` container, its scramble and checksum, the bodies served, repacking and flashing |
-| [image-engine.md](image-engine.md) | the image engine (DSP) emulator ported from fenykl, how a job runs through the firmware, and the E-M5 III's jobs 0-10 on it |
+| [image-engine.md](image-engine.md) | the image engine (DSP) emulator ported from fenykl, how a job runs through the firmware, the E-M5 III's and the OM-5 II's jobs on it, and OMKit's glow, halation and Star Light run off the camera |
 | [mn10300-isa-spec.md](mn10300-isa-spec.md) | the MN10300 base ISA as implemented: the opcode map, semantics, faults, the unknowns that must fault, the lab translator, exceptions and interrupts |
 | [om1-udf-spec.md](om1-udf-spec.md) | the OM-1's user-defined (UDF) instructions: integer multiply and HI, the binary32 float unit, the context unit |
 | [om1-cores-spec.md](om1-cores-spec.md) | the four CPU cores: boot per core, task placement, inter-core traffic, shared resources |
@@ -28,6 +28,7 @@ or its harness chooses to behave, treat it as the model's assumption, not as har
 | [om1-subject-spec.md](om1-subject-spec.md) | subject detection: the DML network engine and the PDT / TRC and face engines, the models in the large-data block across bodies, the interface to AF and DISP_FRAME, the seams and a plan |
 | [om1-scpu-spec.md](om1-scpu-spec.md) | the sub-CPU's own firmware: MCU, image, the MN link from its side, peripherals, RTOS, console, the LLE plan |
 | [om1-input-spec.md](om1-input-spec.md) | keys, dials, switches and touch in the lab: UI_IN, the touch driver, the stand-ins |
+| [photo-settings.md](photo-settings.md) | the `photo` token: the settings a photo would be made with, read by the firmware's own code without taking it |
 | [mcp.md](mcp.md) | the MCP server (`emu/bin/mcp.mjs`): driving a camera from an AI coding tool, one call at a time |
 | [om1-shutter-spec.md](om1-shutter-spec.md) | what S1, S2 and REC reach in the firmware, the image sensor stand-in (S-SCENE), and the camera application running natively |
 
