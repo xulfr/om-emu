@@ -26,12 +26,13 @@ import { SIO_E143 } from '../fw/facts-const.mjs';
 import { FirmwareError, where } from './hle.mjs';
 import * as K from './kernel.mjs';
 import { bytesHex } from '../util/bytes.mjs';
-import { IntCharger } from './charger.mjs';
+import { IntCharger, SmbusCharger } from './charger.mjs';
+import { PortExpander, WidePortExpander } from './portexp.mjs';
 
 export class SioError extends FirmwareError {}
 
 // the devices a body's PER_SIO channels can have (src/fw/models.mjs sio_devices: [{channel, device}])
-const DEVICES = { charger: () => new IntCharger() };
+const DEVICES = { charger: () => new IntCharger(), 'smbus-charger': () => new SmbusCharger(), 'port-expander': () => new PortExpander(), 'port-expander-wide': () => new WidePortExpander() };
 // the label of every device the lab has (a session with PER_SIO's devices reports its own devices' labels)
 export const sioDeviceLabels = () => Object.values(DEVICES).map((make) => make().label);
 const RESTART_MAX = 8;                    // positions a restart list may give (the charger's has 1, D)

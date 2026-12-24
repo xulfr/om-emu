@@ -2155,6 +2155,18 @@ if (take("non-volatile state, later bodies (S-NVRAM)")) {
   failed.flatMap(([m, , lines]) => lines.map((l) => `${m}: ${l.trim()}`)).forEach((x) => console.log('  ', x));
   bad += failed.length;
 }
+// the power-off to the supply cut, and the camera's sleep: woken by a key, and powering itself off at the time limit
+// (test_sleep.mjs; docs/hle-gaps/4.7.md 4.7.58): E144 and E148, each in processes of its own
+if (take("power-off to the supply cut and sleep (H-POWER, S-STANDBY)")) {
+  const rs = await Promise.all(['E144', 'E148', 'E146'].map(async (m) => {
+    const r = await spawnPool(process.execPath, [new URL('../test/test_sleep.mjs', import.meta.url).pathname], { env: { ...process.env, OM_EMU_MODEL: m } });
+    return [m, r.status, (r.stdout + r.stderr).trim().split('\n')];
+  }));
+  const failed = rs.filter(([, rc]) => rc !== 0);
+  console.log(`power-off to the supply cut and sleep: ${rs.length - failed.length}/${rs.length} bodies`);
+  failed.flatMap(([m, , lines]) => lines.map((l) => `${m}: ${l.trim()}`)).forEach((x) => console.log('  ', x));
+  bad += failed.length;
+}
 // the kept card (src/lab/cardkeep.mjs): bin/play.mjs keeps it by default per model, across a lens change and a killed
 // server; the browser player in OPFS across a reload without notice (Chrome and the .BIN, else named as not run)
 if (take("the kept card")) {
@@ -2632,6 +2644,16 @@ if (take("the firmware's reset request")) {
   for (const [m, run] of runs) {
     const r = await run, lines = (r.stdout + r.stderr).trim().split('\n');
     console.log(`the firmware's reset request (${m}): ${lines[0].replace(/^verdicts /, '')}${r.status === 0 ? '' : ' FAILED'}`);
+    lines.slice(1).forEach((x) => console.log('  ', x.trim()));
+    bad += r.status === 0 ? 0 : 1;
+  }
+}
+// a session that starts the camera again on that request, and after the firmware's own power-off with a restart
+// (test_verdicts.mjs restart, host/session.mjs onReset)
+if (take("a session's restart when the firmware asks for one")) {
+  for (const [m, run] of ['E143', 'E144', 'E148'].map((x) => [x, spawnPool(process.execPath, [new URL('../test/test_verdicts.mjs', import.meta.url).pathname, 'restart'], { env: { ...process.env, OM_EMU_MODEL: x } })])) {
+    const r = await run, lines = (r.stdout + r.stderr).trim().split('\n');
+    console.log(`a session's restart when the firmware asks for one (${m}): ${lines[0].replace(/^verdicts /, '')}${r.status === 0 ? '' : ' FAILED'}`);
     lines.slice(1).forEach((x) => console.log('  ', x.trim()));
     bad += r.status === 0 ? 0 : 1;
   }
