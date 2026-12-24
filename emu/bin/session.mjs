@@ -7,7 +7,7 @@
 //                            [--card-put DOS/PATH=LOCAL]... [--card-dir DIR]... [--card-get DOS/PATH=LOCAL]... [--nvram off|FILE]
 //                            [--mod-code 0xLO-0xHI]... [--nand extract|bin]
 //                            [--loaded auto|on|off] [--sec-ready] [--cpu-faults strict|lenient|report] [--strict on|cache|off] [--creative-dial K] [--held KEY]... [--a15 auto|off|on] [--device tft|evf]
-//                            [--hdmi off|on] [--c3d stand-in|native] [--rotate auto|off|on] [--cpu2 auto|stand-in|native] [--irq any|tb] [--time lab|machine [--insn-ns NS]]
+//                            [--hdmi off|on] [--usb off|storage] [--c3d stand-in|native] [--rotate auto|off|on] [--cpu2 auto|stand-in|native] [--irq any|tb] [--time lab|machine [--insn-ns NS]]
 //                            [--camapp auto|1|2|3] [--play-native auto|on|off] [--lang CODE]
 //                            [--osd-errors fail|report] [--on-reset fail|restart] [--settle MS] [--out DIR] [--script FILE]... [TOKEN...]
 // --c3d native runs the camera's own C3D drawing (Color Creator's wheel; play's --c3d, H-C3DTASKS), stand-in by default;
@@ -35,7 +35,9 @@
 // touch:X,Y[:MS] (a tap, or a press held MS, at a pixel of the TFT panel), touch:X,Y-X2,Y2[:MS] (a drag),
 // touch:down:X,Y, touch:move:X,Y, touch:up:X,Y (one sample), scene:on, scene:off (S-SCENE's live view) and
 // scene:KEY=VALUE[,KEY=VALUE] (the scene before the lens, preset=moving, ev=3, shutter_s=1/125, af_point=X/Y,
-// layer.0.speed=2, ...), usb:plug, usb:unplug (the USB cable), hdmi:plug, hdmi:unplug (the HDMI cable, with --hdmi on),
+// layer.0.speed=2, ...), usb:plug, usb:unplug (the USB cable), with --usb storage usb:eject,
+// usb:put:DOS/PATH=LOCAL (a file, or a directory with all it holds), usb:mkdir:DOS/PATH, usb:rm:DOS/PATH and
+// usb:rmtree:DOS/PATH (the computer that has the card), hdmi:plug, hdmi:unplug (the HDMI cable, with --hdmi on),
 // switch:ID=V,
 // switch:ID+N or switch:ID-N (creative_dial, mode_dial, still_movie, lever, ...), power:off, restart[:card=FILE] (a new session in this process
 // on the same nvram file and card, or the card FILE), shot:FILE.png (the last published frame, /api/frame's pixels),
@@ -86,6 +88,7 @@ const SPEC = [
   { opt: '--a15', type: 'str', choices: ['auto', 'off', 'on'], default: 'auto' },
   { opt: '--device', type: 'str', choices: ['tft', 'evf'], default: 'tft' },
   { opt: '--hdmi', type: 'str', choices: ['off', 'on'], default: 'off' },
+  { opt: '--usb', type: 'str', choices: ['off', 'storage'], default: 'off' },
   { opt: '--c3d', type: 'str', choices: ['stand-in', 'native'], default: 'stand-in' },   // src/lab/c3dtasks.mjs
   { opt: '--rotate', type: 'str', choices: ['auto', 'off', 'on'], default: 'auto' },
   { opt: '--cpu2', type: 'str', choices: ['auto', 'stand-in', 'native'], default: 'auto' },
@@ -125,7 +128,7 @@ async function main(argv) {
   let s;
   try {
     s = await openSession({ patch: a.patch, main: a.main, card: a.card, noCard: a.no_card, cardPut: a.card_put, cardDir: a.card_dir, modCode: a.mod_code, nand: a.nand, cardGet: a.card_get, nvram: a.nvram, loaded: a.loaded, cpuFaults: a.cpu_faults, secReady: a.sec_ready, strict: a.strict ?? undefined,
-      creativeDial: a.creative_dial, held: a.held, a15: a.a15, device: a.device, hdmi: a.hdmi, c3d: a.c3d, rotate: a.rotate, cpu2: a.cpu2, irq: a.irq, time: a.time, insnNs: a.insn_ns ?? null, camapp: a.camapp, playNative: a.play_native, lang: a.lang, osdErrors: a.osd_errors, onReset: a.on_reset, settle: a.settle, out: a.out, tokens, say: err, onRecord: line });
+      creativeDial: a.creative_dial, held: a.held, a15: a.a15, device: a.device, hdmi: a.hdmi, usb: a.usb, c3d: a.c3d, rotate: a.rotate, cpu2: a.cpu2, irq: a.irq, time: a.time, insnNs: a.insn_ns ?? null, camapp: a.camapp, playNative: a.play_native, lang: a.lang, osdErrors: a.osd_errors, onReset: a.on_reset, settle: a.settle, out: a.out, tokens, say: err, onRecord: line });
   } catch (e) {
     if (!(e instanceof SessionRefused)) throw e;
     err(e.message);

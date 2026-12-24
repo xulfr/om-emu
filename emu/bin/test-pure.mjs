@@ -28,6 +28,7 @@
 // the image engine's emulator on the words fenykl's own Python ran (test_fenykl.mjs fenyklWordUnits),
 // the software OpenVG context (test_openvg.mjs openvgUnits) and the C3D drawing's library over it (test_c3dvg.mjs c3dvgUnits, S-C3DVG),
 // OMKit's effects in RAW, the parts that need no OMKit (test_rawfx.mjs rawfxUnits),
+// neural network layers on that emulator against a plain reference, and the rules they use (test_nn.mjs nnUnits),
 // the comparison of such an effect with a photo, on a camera made there (test_photocompare.mjs photocompareUnits),
 // unit 12's register file and the pipeline block's still mode (test_imgpro11.mjs stillUnits, S-IMGPRO12, S-PIPESTILL),
 // the lab's baseline JPEG decoder and the pipeline block's register file (test_imgpipe.mjs jpegUnits, imgpipeUnits,
@@ -135,6 +136,7 @@ import { fenyklWordUnits } from '../test/test_fenykl.mjs';
 import { openvgUnits } from '../test/test_openvg.mjs';
 import { c3dvgUnits } from '../test/test_c3dvg.mjs';
 import { rawfxUnits } from '../test/test_rawfx.mjs';
+import { nnUnits } from '../test/test_nn.mjs';
 import { photocompareUnits } from '../test/test_photocompare.mjs';
 import { jpegUnits, imgpipeUnits, decodedFitUnits } from '../test/test_imgpipe.mjs';
 import { modpostUnits } from '../test/test_modpost.mjs';
@@ -205,6 +207,7 @@ import { portGateUnits } from '../test/test_portgate.mjs';
 import { magnifyUnits } from '../test/test_magnify.mjs';
 import { sessionCliUnits } from '../test/test_session_cli.mjs';
 import { sessTokenUnits } from '../test/test_sesstokens.mjs';
+import { usbStoreUnits } from '../test/test_usbstore.mjs';
 import { resPatchUnits } from '../test/test_respatch.mjs';
 import { debugCpu2Units } from '../test/test_debug_cpu2.mjs';
 import { coreInspectUnits } from '../test/test_coreinspect.mjs';
@@ -313,6 +316,7 @@ report('the image engine\'s emulator (src/dev/fenykl/) on fenykl\'s recorded wor
 report('the software OpenVG context against the specification\'s shapes (src/dev/openvg.mjs, A-OVG)', openvgUnits());
 report('the C3D drawing\'s library: the rule that finds its entries, their arguments, a frame\'s bytes and buffers (S-C3DVG)', c3dvgUnits());
 report('OMKit\'s effects in RAW: the program images\' reader, the memory, the bands, the RAW\'s packing (host/rawfx.mjs)', rawfxUnits());
+report('neural network layers on the image engine\'s emulator against a plain reference, and the rules they use (host/nn.mjs)', nnUnits());
 report('an effect against a photo: the .ORF and JPEG readers, the comparison on a camera made here (host/photocompare.mjs)', photocompareUnits());
 report('unit 12\'s register file and the pipeline block\'s still mode: storage, the still\'s go kept, refusals (S-IMGPRO12, S-PIPESTILL)', stillUnits());
 report('the lab\'s baseline JPEG decoder against the independent one (src/lab/jpeg.mjs, refs/jpeg.mjs)', jpegUnits());
@@ -364,6 +368,7 @@ report('the address tables\' gate: every E143 address of src/ ported on every bo
 report('E147 AEL/AFL (0x120b) control wiring, H-ADINIT on E143, E146 and E147, and envVar helper', magnifyUnits());
 report('session CLI --cpu2 / --camapp / --play-native options (bin/session.mjs, host/session.mjs)', sessionCliUnits());
 report('the session\'s touch:, scene:, usb:, hdmi: and second-slot tokens, the pages\' rows of the two ports (test_sesstokens.mjs)', sessTokenUnits());
+report('USB Storage: the option, the cable\'s switch and the session tokens (test_usbstore.mjs)', usbStoreUnits());
 report('resource-block (0101) patch extraction, diff and summary (src/fw/respatch.mjs)', resPatchUnits());
 report('live debug API cpu2 inspection op (src/debug/live.mjs)', debugCpu2Units());
 report('the native cores in the debug API: the core op, probes that name a core (src/debug/, src/core/cores.mjs)', await coreInspectUnits());

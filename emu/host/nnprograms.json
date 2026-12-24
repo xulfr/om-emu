@@ -1,0 +1,2364 @@
+{
+ "assembler": "fenykl c67bb61 (https://github.com/atx/fenykl, branch feat-dsp, MIT)",
+ "made by": "tools/nn/layers.py",
+ "programs": {
+  "NNP": {
+   "magic": 1313755137,
+   "param": {
+    "at": 4096,
+    "bytes": 1344
+   },
+   "result": {
+    "at": 7936,
+    "bytes": 8
+   },
+   "words": [
+    "800085ffffffffffffffffffffe107fce0ffffffffffffffff3f00ffc0ffffffffe1f3ffffff4407",
+    "008082fffffffffffffffffffffffff8e0ffffffffffffffff3f00fffefffffffffff1ffffffff17",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffff0f",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f00ffe2fffffffffff1ffffffff17",
+    "0000a0fffffffffffffffffffffffff8f0ffffffffffffffff3f00ffe5fffffffffff1ffffffff17",
+    "000080ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "008080ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "000081ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "008081ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe6fffffffffff1ffffffff35",
+    "000082ffffffffffffffffffffffff17e4ffffffffffffffff3f20ffe0ffffffffeff3ffffffff35",
+    "008082ffffffffffffffffffffffff17e4ffffffffffffffff3f28ffe0ffffffffeff3ffffffff35",
+    "000083ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe7fffffffffff1ffffffff35",
+    "008083ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe4fffffffffff1ffffffff35",
+    "000080ffffffffffffffffffffffffffffffffffffffffffc33f00ffe0ffffffeffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f10ffe0ffffffffeff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f18ffe0ffffffffeff3ffffffffff",
+    "0000b0fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "008080fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000090fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f20ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000084fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f28ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "008080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000090fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "008080fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000090fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f20ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000084fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f28ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "008080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000084ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "008084ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "000085ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "008085ffffffffffffffffffffffff17e4ffffffffffffffff3f30ffe0ffffffffeff3ffffffff35",
+    "000086ffffffffffffffffffffffff17e4ffffffffffffffff3f38ffe0ffffffffeff3ffffffff35",
+    "008086ffffffffffffffffffffffff17e4ffffffffffffffff3f40ffe0ffffffffeff3ffffffff35",
+    "000087ffffffffffffffffffffffff17e4ffffffffffffffff3f48ffe0ffffffffeff3ffffffff35",
+    "008087ffffffffffffffffffffffff17e4ffffffffffffffff3f50ffe0ffffffffeff3ffffffff35",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f58ffe0ffffffffeff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f60ffe0ffffffffeff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f68ffe0ffffffffeff3ffffffffff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f30ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f38ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8f8ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f40ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff9f0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f48ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffffae8ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f50ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffffbe0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f58ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffffbf8ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffffae8ffffffffffffffff3f00fffffffffffffff1ffffffff17",
+    "008080ffffffffffffffffffffffffffffffffffffffffffff3fa0ffe0ffffffffeff3ffffffff81",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f60ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3fa0ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffffaf4ffffffffffffffff3f00fffffffffffffff1ffffffff17",
+    "008080ffffffffffffffffffffffffffffffffffffffffffff3fa0ffe0ffffffffeff3ffffffff81",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f68ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3fa0ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080ffffffffffffffffffffffff2fe0ffffffffffffffff3f00ffe0fffffffffff3ffffffff2d",
+    "008080ffffffffffffffffffffffff2fe0ffffffffffffffff3f00ffe0fffffffffff3ffffffff2d",
+    "000081ffffffffffffffffffffffff2fe0ffffffffffffffff3f00ffe0fffffffffff3ffffffff2d",
+    "008081ffffffffffffffffffffffff2fe0ffffffffffffff3f3c00ffe0ffffffdffff3ffffffff2d",
+    "000082ffffffffffffffffffffffff2fe0ffffffffffffff7f3c00ffe0ffffffdffff3ffffffff2d",
+    "008082ffffffffffffffffffffffff2fe0ffffffffffffffbf3c00ffe0ffffffdffff3ffffffff2d",
+    "000083ffffffffffffffffffffffff2fe0ffffffffffffffff3c00ffe0ffffffdffff3ffffffff2d",
+    "008083ffffffffffffffffffffffff2fe0ffffffffffffff3f3d00ffe0ffffffdffff3ffffffff2d",
+    "008084ffffffffffffffffffffffff2fe0ffffffffffffff7f3d00ffe0ffffffdffff3ffffffff2d",
+    "000080ffffffffffffffffffffffffffffffffffffffffffbf3d00ffe0ffffffdffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3d00ffe0ffffffdffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff0300ffe0ffffff7ffff3ffffffffff",
+    "00008affffffffffffffffffffffff28e0ffffffffffffffff3f00ffe5fffffffffff1ffffffff3f",
+    "0000caffffffffffffffffffffffff20e0ffffffffffffffff3f00ffc0fffffffffff3ffffffff05",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080fffffffffffffffffff0fffff8e3ffffffffffc7ffffbf00ffe0ffff9ffffdf3ffffd8ff17",
+    "000080fffffffffffffffffffffffff8e3ffffffffffffffff3f00ffeafffffffffff1ffffffff17",
+    "000080ffffffffffffffffffffffffffe7ffffffffffffffff3f00ffe8fffffffffff1ffffffff13",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "0000c5ffffffffff1fffffff2fc0ff40e0ffffffffffffffff3f00ffc8fffffffffff1fffffff601",
+    "020080ffffffffff1fffffff2fc0ffffffffffffffffffffff3f00ffe0fffffffffff3fffffff6ff",
+    "000081ffffffffffffffffffffffff50e0ffffffffffffffffbf00ffeafffffffffdf1ffffffff3f",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "0000cefffffffffffffffffffffffff8e0ffffffffffffffff3f00ffc0fffffffffff3ffffffff07",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080fffffffffffffffffffffffffbe0ffffffffffffffff3f00fffffffffffffff1ffffffff17",
+    "008080ffffffffffffffffffffffffffffffffffffffffffff3fa0ffe0ffffffffeff3ffffffff81",
+    "0000a0fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f10ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3fa0ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080fffffffffffffffffffffffff8e3ffffffffffffffff3f00ffeafffffffffff1ffffffff17",
+    "000080fffffffffffffffffffffffff8e3ffffffffffffffffbf00ffe0fffffffffdf3ffffffff17",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f00ffe9fffffffffff1ffffffff17",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff7f00ffe0fffffffffdf3ffffffff17",
+    "000080ffffffffffffffffffffffffffe7ffffffffffffffff3f00ffe8fffffffffff1ffffffff13",
+    "000080ffffffffffffffffff2fc0ffffffffffffffffffffff3f00ffe0fffffffffff3ffff7ff7ff",
+    "020080ffffffffffffffffff2fc0ffffffffffffffffffffff3f00ffe0fffffffffff3ffff7ff7ff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffd7ffffffffffff3f00ffe0cffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffdfffffffffffff3f00ffe0cffffffffff3ffffffffff",
+    "000080ffffffffffffffffff1fc0ffffffffffffffffffffff3f00ffe0fffffffffff3ffff7ff7ff",
+    "020080ffffffffffffffffff1fc0ffffffffffffffffffffff3f00ffe0fffffffffff3ffff7ff7ff",
+    "400080ffffffffffffffffff1fc2ffffffffffffffffffffff3f00ffe0fffffffffff3ffff7ff7ff",
+    "420080ffffffffffffffffff1fc2ffffffffffffffffffffff3f00ffe0fffffffffff3ffff7ff7ff",
+    "000080ffffffffffffffffff1fc6ffffffffffff87ffffffff3f00ffe0ffcffffffff3ffff7ff7ff",
+    "020080ffffffffe1fffffff01fc6ffffffffffff8fffffffff3f00ffe0ffcffffffff3ff5f7ff7ff",
+    "400080ffffffffe3fffffff01fc8ffffffffff4790ffffffff3f00ffe0ffc5fffffff3ff5f7ff7ff",
+    "420080ffff1fe1e5ffff0ff11fc8ffffffffffcf98ffffffff3f00ffe0ffc5fffffff33f557ff7ff",
+    "000080ffff3fe3e7ffff0ff11fccffffffff7f50a1ffffffff3f00ffe0bfc5fffffff33f557ff7ff",
+    "020080ff5f41e5e9ffff0ff21fccffffffffffd8a9ffffffff3f00ffe0bfc5ffffff732a557ff7ff",
+    "400080ff7f63e7ebffff0ff21fceffffffff6f61b2ffffffff3f00ffe0afc5ffffff732a557ff7ff",
+    "420080ffbf85e9edffff0ff31fcefffffffff7e9baffffffff3f00ffe0afc5ffffff732a557ff7ff",
+    "000080ffdfa7ebefffff0ff31fd2ffffffff6f7283ffffffff3f00ffe0afc5ffffff732a557ff7ff",
+    "020080ffbfc9ede1ffff0ff41fd2fffffffff7fa8bffffffff3f00ffe0afc5ffffff732a557ff7ff",
+    "400080ffdfebefe3ffff0ff41fd4ffffffff6f4390ffffffff3f00ffe0afc5ffffff732a557ff7ff",
+    "420080ffbf0de1e5ffff0ff51fd4fffffffff7cb98ffffffff3f00ffe0afc5ffffff732a557ff7ff",
+    "000081ffdf2fe3e7ffff0ff5ffffff48e0ff6f50a1ffffffff7f00ffe9afc5fffffd712a55ffff3f",
+    "000080ffbf41e5e9ffff0ff6fffffffffffff7d8a9ffffffff3f00ffe0afc5ffffff732a55ffffff",
+    "000080ffdf63e7ebffff0ff6ffffffffffff6f61b2ffffffff3f00ffe0afc5ffffff732a55ffffff",
+    "000080ffbf85e9edffff0ff7fffffffffffff7e9baffffffff3f00ffe0afc5ffffff732a55ffffff",
+    "040080ffdfa7ebefffff0ff72fc0ffffffff6f72fbffffffff3f00ffe0aff5ffffff732a557ff7ff",
+    "060080ffbfc9edffffff0fff2fc0fffffffff7fafbffffffff3f00ffe0aff5ffffff732af57ff7ff",
+    "0080d3ffdfebefffffff0fffffffff40e0ff6ffbffffffffff3f00ffc8afffffffff712af5ffff01",
+    "000081ffbfedffffffffffffffffff50e0fff7fbffffffffffbf00ffeaaffffffffd71eaffffff3f",
+    "000080ffdfefffffffffffffffffffffffffd7ffffffcfffff3f00ffe0cfffcfffff73eaffffffff",
+    "7c0080ffffffffff3fffffff2ffeffffffffdfffffffd7ffff3f00ffe0cfffcffffff3fffffff6ff",
+    "7e0080ffffffffff5fffffff2ffeffffffffffffffffffffff3f00ffe0fffffffffff3fffffff6ff",
+    "000080fffffffffffffffffffffffffbe0ffffffffffffffff3f00fffffffffffffff1ffffffff17",
+    "008080ffffffffffffffffffffffffffffffffffffffffffff3fa0ffe0ffffffffeff3ffffffff81",
+    "0000a3fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3fa0ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f10ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080ffffffffffffffffffffbf18ffffffffffffffffffff3f10ffe0ffffffffe7f3ffffff1fff",
+    "0000baffffffffffffffffffffffff30e0ffffffffffffffff3f00ffc6fffffffffff1ffffffff01",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "000080fffffffffffffffffffffffff8ffffffffffffffffff3f00ffe9fffffffffff1ffffffff17",
+    "008080fffffffffffffffffffffffffaf0ffffffffffffffff3f00ffeafffffffffff1ffffffff17",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe3fffffffffff1ffffffffff",
+    "0000a7ffffffffffffffffffffffff52eeffffffffffffffff3f003fe0ffffffff7ff3ffffffff15",
+    "008080ffffffffffffffffffffffff18e0ffffffffffffffff3f005fe0ffffffff7ff3ffffffff3f",
+    "000080ffffffffffffffffffffffff49e0ffffffffffffffff3f00ffe0fffffffffff3ffffffff31",
+    "008080ffffffffffffffffffffffff4ae0ffffffffffffffff3f00ffe0fffffffffff3ffffffff31",
+    "000080fffffffffffffffffffffffffcfeffffffffffffffff3f00ffc0fffffffffff3ffffffff09",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff"
+   ]
+  },
+  "NNC": {
+   "magic": 1313751809,
+   "param": {
+    "at": 4096,
+    "bytes": 1604
+   },
+   "result": {
+    "at": 7936,
+    "bytes": 8
+   },
+   "words": [
+    "800085ffffffffffffffffffffe107fce0ffffffffffffffff3f00ffc0ffffffffe1f3ffffff4407",
+    "008082fffffffffffffffffffffffff8e0ffffffffffffffff3f00fffefffffffffff1ffffffff17",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffff0f",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f00ffe2fffffffffff1ffffffff17",
+    "0000a0fffffffffffffffffffffffff8f0ffffffffffffffff3f00ffe5fffffffffff1ffffffff17",
+    "000080ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "008080ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "000081ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "008081ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe6fffffffffff1ffffffff35",
+    "000082ffffffffffffffffffffffff17e4ffffffffffffffff3f20ffe0ffffffffeff3ffffffff35",
+    "008082ffffffffffffffffffffffff17e4ffffffffffffffff3f28ffe0ffffffffeff3ffffffff35",
+    "000083ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe7fffffffffff1ffffffff35",
+    "008083ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe4fffffffffff1ffffffff35",
+    "000080ffffffffffffffffffffffffffffffffffffffffffc33f00ffe0ffffffeffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f10ffe0ffffffffeff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f18ffe0ffffffffeff3ffffffffff",
+    "0000b0fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "008080fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000090fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f20ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000084fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f28ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "008080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000084ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "008084ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "000085ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "008085ffffffffffffffffffffffff17e4ffffffffffffffff3f30ffe0ffffffffeff3ffffffff35",
+    "000086ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffebfffffffffff1ffffffff35",
+    "008086ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffecfffffffffff1ffffffff35",
+    "000087ffffffffffffffffffffffff17e4ffffffffffffffffbf39ffe0ffffffffedf3ffffffff35",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f40ffe0ffffffffeff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00fff0fffffffffff1ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00fff1fffffffffff1ffffffffff",
+    "000090fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "008080fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000090fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f38ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000084fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f40ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "008080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f30ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f78ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f78ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f00ffedfffffffffff1ffffffff17",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff7f01ffe0fffffffffdf3ffffffff17",
+    "0000a0fff9ffffffe1ffff0ff0fffff8f5ffffffff7fc0ffff3f00ffef3fff93fffff1ffffd1ff17",
+    "000080ffffffffff1fffffff6fc0ffffffffffffffffffffff3f00ffe0fffffffffff3fffffff6ff",
+    "000080ffffffffffffffffff5fc0ff7fe0ffffffffffffffff3f00ffe0fffffffffff3ffff7ff735",
+    "000080ffffffffffffffffffffffffffecffffffffffffffff3f00ffe8fffffffffff1ffffffff13",
+    "000080ffffffffffffffffffffffffffefffffffffffffffff3f00ffeefffffffffff1ffffffff13",
+    "000080ffffffffffe1ffffffffffffffff1ffeffffffffc3ff3f00ffe0fdfffffdfff3ffffdeffff",
+    "000080ffffffffffffffffffffffffffffff97ffffffffffff3f00ffe0cffffffffff3ffffffffff",
+    "000080ffffe5fffffff0ffffffffffffffffffffff8fffffff3f00ffe0fffffdffffb3f1ffffffff",
+    "028080ffffffffffffffffff5fc0ff77e0ffffffffffffffff3f00ffe0fffffffffff3ffff7ff735",
+    "000082ffffffffffffffffffffffff70e0ffffffffffffffff3f00ffeefffffffffff1ffffffff3f",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffc3ff3f00ffe0fffffffdfff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffff97ffffffffffff3f00ffe0cffffffffff3ffffffffff",
+    "000080ffffe5fffffff0ffffffffffffffffffffff97ffffff3f00ffe0fffffdffffb3f1ffffffff",
+    "0080a8ffffffffffe5ffffffffffff40e03ffeffffffffffff3f00ffc8fdfffffffff1ffffdfff01",
+    "0000807ff8ffffffe3ffffffffffffffffffffffffffc7ffff3f00ffe0ffff9ffffff3ffffe2ffff",
+    "000080fff8ffffff03ffff1f5fc8ffffffffffffffffcfffff3f00ffe0ffff9ffffff3ffffe2f6ff",
+    "000080ffffffffff23ffffff5fd0ffffff1ffeffffffd7ffff3f00ffe0fdff9ffffff3ffffe0f6ff",
+    "008080ffffffffff45ffffff5fc0ff68e0fffffffffff8ffff7f01ffedfffff3fffdf1ffffd9f63f",
+    "0080a5ffffffffffffffffffffffff58e0ffffffffffffffff3f00ffcbfffffffffff1ffffffff01",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffff2fe0ffffffffffffffff3f00ffe0fffffffffff3ffffffff2d",
+    "008080ffffffffffffffffffffffff2fe0ffffffffffffffff3f00ffe0fffffffffff3ffffffff2d",
+    "000081ffffffffffffffffffffffff2fe0ffffffffffffffff3f00ffe0fffffffffff3ffffffff2d",
+    "008081ffffffffffffffffffffffff2fe0ffffffffffffff3f3c00ffe0ffffffdffff3ffffffff2d",
+    "000082ffffffffffffffffffffffff2fe0ffffffffffffff7f3c00ffe0ffffffdffff3ffffffff2d",
+    "008082ffffffffffffffffffffffff2fe0ffffffffffffffbf3c00ffe0ffffffdffff3ffffffff2d",
+    "000083ffffffffffffffffffffffff2fe0ffffffffffffffff3c00ffe0ffffffdffff3ffffffff2d",
+    "008083ffffffffffffffffffffffff2fe0ffffffffffffff3f3d00ffe0ffffffdffff3ffffffff2d",
+    "000084ffffffffffffffffffffffff2fe0ffffffffffffff7f3d00ffe0ffffffdffff3ffffffff2d",
+    "008084ffffffffffffffffffffffff2fe0ffffffffffffffbf3d00ffe0ffffffdffff3ffffffff2d",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3d00ffe0ffffffdffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffff3f3e00ffe0ffffffdffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff0300ffe0ffffff7ffff3ffffffffff",
+    "00008affffffffffffffffffffffff28e0ffffffffffffffff3f00ffe5fffffffffff1ffffffff3f",
+    "0000c1ffffffffffffffffffffffff20e0ffffffffffffffff3f00ffc0fffffffffff3ffffffff05",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080fffffffffffffffffff0fffff8e3ffffffffffc7ffffbf00ffe0ffff9ffffdf3ffffd8ff17",
+    "000080fffffffffffffffffffffffff8e3ffffffffffffffff3f00ffeafffffffffff1ffffffff17",
+    "000080ffffffffffffffffffffffffffe7ffffffffffffffff3f00ffe8fffffffffff1ffffffff13",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "0000bcffffffffff1fffffff2fc0ff40e0ffffffffffffffff3f00ffc8fffffffffff1fffffff601",
+    "020080ffffffffff1fffffff2fc0ffffffffffffffffffffff3f00ffe0fffffffffff3fffffff6ff",
+    "000081ffffffffffffffffffffffff50e0ffffffffffffffffbf00ffeafffffffffdf1ffffffff3f",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "0000c5fffffffffffffffffffffffff8e0ffffffffffffffff3f00ffc0fffffffffff3ffffffff07",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080fffffffffffffffffffffffffbe0ffffffffffffffff3f00fffffffffffffff1ffffffff17",
+    "008080ffffffffffffffffffffffffffffffffffffffffffff3fa0ffe0ffffffffeff3ffffffff81",
+    "0000a0fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f10ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3fa0ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080fffffffffffffffffffffffff8e3ffffffffffffffff3f00ffeafffffffffff1ffffffff17",
+    "000080fffffffffffffffffffffffff8e3ffffffffffffffffbf00ffe0fffffffffdf3ffffffff17",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff3f00ffe9fffffffffff1ffffffff17",
+    "000080fffffffffffffffffffffffff8e0ffffffffffffffff7f00ffe0fffffffffdf3ffffffff17",
+    "000080fffffffffffffffffffffffffff0ffffffffffffffffff00fff2fffffffffdf1ffffffff13",
+    "000080fffffffffffffffffffffffffff1ffffffffffffffff3f01fff3fffffffffdf1ffffffff13",
+    "000080ffffffffffffffffffffffffffe7ffffffffffffffff3f00ffe8fffffffffff1ffffffff13",
+    "000080ffffffffffffffffff2fc0ffffffffffffffffffffff3f00ffe0fffffffffff3ffff7ff7ff",
+    "020080ffffffffffffffffff2fc0ffffffffffffffffffffff3f00ffe0fffffffffff3ffff7ff7ff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffd7ffffffffffff3f00ffe0cffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffdfffffffffffff3f00ffe0cffffffffff3ffffffffff",
+    "000080ffffffffffffffffff1fc8ffffffffffffffffffffff3f00ffe0fffffffffff3ffff7ff7ff",
+    "020080ffffffffffffffffff1fc8ffffffffffffffffffffff3f00ffe0fffffffffff3ffff7ff7ff",
+    "000080ffffffffffffffffff1fc0ffffffffffffffffffffff3f00ffe0fffffffffff3ffff7ff7ff",
+    "020080ffffffffffffffffff1fc0ffffffffffffffffffffff3f00ffe0fffffffffff3ffff7ff7ff",
+    "000080ffffffffffffffffff1fd0ffffffffffff87ffffffff3f00ffe0ffcffffffff3ffff7ff7ff",
+    "020080ffffffffe1fffffff01fd0ffffffffffff8fffffffff3f00ffe0ffcffffffff3ff5f7ff7ff",
+    "000080ffffffffe3fffffff03fc8ffffffffff4790ffffffff3f00ffe0ffc5fffffff3ff5f7ff7ff",
+    "020080ffff1fe1e5ffff0ff13fc8ffffffffffcf98ffffffff3f00ffe0ffc5fffffff33f557ff7ff",
+    "000080ffff3fe3e7ffff0ff13fc0ffffffff7f50a1ffffffff3f00ffe0bfc5fffffff33f557ff7ff",
+    "020080ff5f41e5e9ffff0ff23fc0ffffffffffd8a9ffffffff3f00ffe0bfc5ffffff732a557ff7ff",
+    "000080ff7f63e7ebffff0ff23fd0ffffffff6f61b2ffffffff3f00ffe0afc5ffffff732a557ff7ff",
+    "020080ffbf85e9edffff0ff33fd0fffffffff7e9baffffffff3f00ffe0afc5ffffff732a557ff7ff",
+    "000080ffdfa7ebefffff0ff34fc8ffffffff6f7283ffffffff3f00ffe0afc5ffffff732a557ff7ff",
+    "020080ffbfc9ede1ffff0ff44fc8fffffffff7fa8bffffffff3f00ffe0afc5ffffff732a557ff7ff",
+    "000080ffdfebefe3ffff0ff44fc0ffffffff6f4390ffffffff3f00ffe0afc5ffffff732a557ff7ff",
+    "020080ffbf0de1e5ffff0ff54fc0fffffffff7cb98ffffffff3f00ffe0afc5ffffff732a557ff7ff",
+    "000081ffdf2fe3e7ffff0ff5ffffff48e0ff6f50a1ffffffff7f00ffe9afc5fffffd712a55ffff3f",
+    "000081ffbf41e5e9ffff0ff6ffffff90e0fff7d8a9ffffffffff00fff2afc5fffffd712a55ffff3f",
+    "000080ffdf63e7ebffff0ff6ffffffffffff6f61b2ffffffff3f00ffe0afc5ffffff732a55ffffff",
+    "000080ffbf85e9edffff0ff7fffffffffffff7e9baffffffff3f00ffe0afc5ffffff732a55ffffff",
+    "000080ffdfa7ebefffff0ff74fd0ffffffff6f72fbffffffff3f00ffe0aff5ffffff732a557ff7ff",
+    "020080ffbfc9edffffff0fff4fd0fffffffff7fafbffffffff3f00ffe0aff5ffffff732af57ff7ff",
+    "040080ffdfebefffffff0fff2fc0ffffffff6ffbffffffffff3f00ffe0afffffffff732af57ff7ff",
+    "060080ffbfedffffffffffff2fc0fffffffff7fbffffffffff3f00ffe0afffffffff73eaff7ff7ff",
+    "000081ffdfefffffffffffffffffff98e0ffefff87ffffffff3f01fff3efcffffffd71eaffffff3f",
+    "000081ffffffffe1fffffff8ffffff50e0fff7ff8fffffffffbf00ffeaefcffffffdf1ff5fffff3f",
+    "000080ffffffffe3fffffff8ffffffffffffd747f8ffffffff3f00ffe0cff5fffffff3ff5fffffff",
+    "000080ffff1fe1ffffff0fffffffffffffffdfcff8ffffffff3f00ffe0cff5fffffff33ff5ffffff",
+    "0080cbffff3fe3ffffff0fffffffff40e0ff7ff8ffffffffff3f00ffc8bffffffffff13ff5ffff01",
+    "000080ffbfe1fffffffffffffffffffffffffff8ffffffffff3f00ffe0bfffffffff73eaffffffff",
+    "000080ffdfe3ffffffffffffffffffffffffffffffffcfffff3f00ffe0ffffcfffff73eaffffffff",
+    "7c0080ffffffffff3fffffff2ffeffffffffffffffffd7ffff3f00ffe0ffffcffffff3fffffff6ff",
+    "7e0080ffffffffff5fffffff2ffeffffffffffffffffffffff3f00ffe0fffffffffff3fffffff6ff",
+    "000080fffffffffffffffffffffffffbe0ffffffffffffffff3f00fffffffffffffff1ffffffff17",
+    "008080ffffffffffffffffffffffffffffffffffffffffffff3fa0ffe0ffffffffeff3ffffffff81",
+    "0000a3fffffffffffffffffffffffff8e0ffffffffffffffff3f70ffe0ffffffffeff3ffffffff17",
+    "000080ffffffffffffffffffff3f70ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3fa0ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f10ffffffffffffffffffff3f00ffe0fffffffffff3ffffffcfff",
+    "000080ffffffffffffffffffff3f08ffffffffffffffffffff3f00ffe0fffffffffff3ffffffdfff",
+    "000080ffffffffffffffffffffbf18ffffffffffffffffffff3f10ffe0ffffffffe7f3ffffff1fff",
+    "0080b0ffffffffffffffffffffffff30e0ffffffffffffffff3f00ffc6fffffffffff1ffffffff01",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffff17e4ffffffffffffffff3f00ffe0fffffffffff3ffffffff35",
+    "000080fffffffffffffffffffffffff8ffffffffffffffffff3f00ffe9fffffffffff1ffffffff17",
+    "008080fffffffffffffffffffffffffae3ffffffffffffffff3f00ffeafffffffffff1ffffffff17",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe3fffffffffff1ffffffffff",
+    "0000a7ffffffffffffffffffffffff52eeffffffffffffffff3f003fe0ffffffff7ff3ffffffff15",
+    "008080ffffffffffffffffffffffff18e0ffffffffffffffff3f005fe0ffffffff7ff3ffffffff3f",
+    "000080ffffffffffffffffffffffff49e0ffffffffffffffff3f00ffe0fffffffffff3ffffffff31",
+    "008080ffffffffffffffffffffffff4ae0ffffffffffffffff3f00ffe0fffffffffff3ffffffff31",
+    "000080fffffffffffffffffffffffffcfeffffffffffffffff3f00ffc0fffffffffff3ffffffff09",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff",
+    "000080ffffffffffffffffffffffffffffffffffffffffffff3f00ffe0fffffffffff3ffffffffff"
+   ]
+  }
+ },
+ "instructions": {
+  "op:0": [
+   "loop",
+   "loop end: computes ra - 1, which an enabled port writes back (the stock loops enable f2..."
+  ],
+  "op:1": [
+   "bz",
+   "branch to T iff ra == 0, no result"
+  ],
+  "op:2": [
+   "bnz",
+   "branch to T iff ra != 0, no result"
+  ],
+  "op:3": [
+   "jump",
+   "a jump to T after four delay slots that writes no link"
+  ],
+  "op:4": [
+   "ret",
+   "a jump, after four delay slots, to the word G[f128_132] names"
+  ],
+  "op:7": [
+   "halt",
+   "ends the job: word 5 of every stock program and no other word, where the call at word 0..."
+  ],
+  "op:8": [
+   "sel",
+   "ra where R[f120_122] is 0, else rb"
+  ],
+  "op:9": [
+   "mov",
+   "rb"
+  ],
+  "op:10": [
+   "orhi",
+   "ra | (c << 16)"
+  ],
+  "op:11": [
+   "li",
+   "imm16 sign-extended; ra not read"
+  ],
+  "op:12": [
+   "stb",
+   "a local byte store at the byte address ra + 1 x imm13 modulo 0x2000 of the low 8 bits o..."
+  ],
+  "op:13": [
+   "stb_reg",
+   "the register form of 0xc: a local byte store at the byte address ra + 1 x rb modulo 0x2..."
+  ],
+  "op:14": [
+   "ldb",
+   "a signed local byte load at the byte address ra + 1 x imm13 modulo 0x2000, ra a base it..."
+  ],
+  "op:15": [
+   "ldb_reg",
+   "the register form of 0xe: a local byte load at the byte address ra + 1 x rb modulo 0x2000"
+  ],
+  "op:16": [
+   "ldbu",
+   "an unsigned local byte load at the byte address ra + 1 x imm13 modulo 0x2000, ra a base..."
+  ],
+  "op:17": [
+   "ldbu_reg",
+   "the register form of 0x10: a local byte load at the byte address ra + 1 x rb modulo 0x2000"
+  ],
+  "op:18": [
+   "sth",
+   "a local halfword store at the byte address ra + 2 x imm13 modulo 0x2000 of the low 16 b..."
+  ],
+  "op:19": [
+   "sth_reg",
+   "the register form of 0x12: a local halfword store at the byte address ra + 2 x rb modul..."
+  ],
+  "op:20": [
+   "ldhu",
+   "an unsigned local halfword load at the byte address ra + 2 x imm13 modulo 0x2000, ra a ..."
+  ],
+  "op:21": [
+   "ldhu_reg",
+   "the register form of 0x14: a local halfword load at the byte address ra + 2 x rb modulo..."
+  ],
+  "op:22": [
+   "ldh",
+   "a signed local halfword load at the byte address ra + 2 x imm13 modulo 0x2000, ra a bas..."
+  ],
+  "op:23": [
+   "ldh_reg",
+   "the register form of 0x16: a local halfword load at the byte address ra + 2 x rb modulo..."
+  ],
+  "op:24": [
+   "stw",
+   "a local word store at the byte address ra + 4 x imm13 modulo 0x2000 of the low 32 bits ..."
+  ],
+  "op:25": [
+   "stw_reg",
+   "the register form of 0x18: a local word store at the byte address ra + 4 x rb modulo 0x..."
+  ],
+  "op:26": [
+   "ldw",
+   "a local word load at the byte address ra + 4 x imm13 modulo 0x2000, ra a base it does n..."
+  ],
+  "op:27": [
+   "ldw_reg",
+   "the register form of 0x1a: a local word load at the byte address ra + 4 x rb modulo 0x2000"
+  ],
+  "op:28": [
+   "cmpne_imm",
+   "ra != c"
+  ],
+  "op:29": [
+   "cmpeq_imm",
+   "ra == c"
+  ],
+  "op:30": [
+   "sub_imm",
+   "ra - c"
+  ],
+  "op:31": [
+   "add_imm",
+   "ra + c"
+  ],
+  "op:32": [
+   "cmple_imm",
+   "ra <= c"
+  ],
+  "op:33": [
+   "cmplt_imm",
+   "ra < c"
+  ],
+  "op:34": [
+   "cmple_imm_u",
+   "ra <=u c"
+  ],
+  "op:35": [
+   "cmplt_imm_u",
+   "ra <u c"
+  ],
+  "op:36": [
+   "max_imm",
+   "max(ra, c)"
+  ],
+  "op:37": [
+   "min_imm",
+   "min(ra, c)"
+  ],
+  "op:38": [
+   "max_imm_u",
+   "maxu(ra, c)"
+  ],
+  "op:39": [
+   "min_imm_u",
+   "minu(ra, c)"
+  ],
+  "op:40": [
+   "cmple_u",
+   "ra <=u rb"
+  ],
+  "op:41": [
+   "cmplt_u",
+   "ra <u rb"
+  ],
+  "op:42": [
+   "cmple",
+   "ra <= rb"
+  ],
+  "op:43": [
+   "cmplt",
+   "ra < rb"
+  ],
+  "op:44": [
+   "max_u",
+   "maxu(ra, rb)"
+  ],
+  "op:45": [
+   "min_u",
+   "minu(ra, rb)"
+  ],
+  "op:46": [
+   "max",
+   "max(ra, rb)"
+  ],
+  "op:47": [
+   "min",
+   "min(ra, rb)"
+  ],
+  "op:48": [
+   "cmpne",
+   "ra != rb"
+  ],
+  "op:49": [
+   "cmpeq",
+   "ra == rb"
+  ],
+  "op:50": [
+   "abs",
+   "abs(rb)"
+  ],
+  "op:51": [
+   "neg",
+   "-rb"
+  ],
+  "op:52": [
+   "sub",
+   "ra - rb"
+  ],
+  "op:53": [
+   "add",
+   "ra + rb"
+  ],
+  "op:54": [
+   "xor_imm",
+   "ra ^ c"
+  ],
+  "op:55": [
+   "or_imm",
+   "ra | c"
+  ],
+  "op:56": [
+   "and_imm",
+   "ra & imm16 sign-extended"
+  ],
+  "op:57": [
+   "xor",
+   "ra ^ rb"
+  ],
+  "op:58": [
+   "or_",
+   "ra | rb"
+  ],
+  "op:59": [
+   "andn",
+   "ra & ~rb"
+  ],
+  "op:60": [
+   "and_",
+   "ra & rb"
+  ],
+  "op:61": [
+   "not_",
+   "~ra"
+  ],
+  "op:62": [
+   "sar_imm",
+   "ra >> c"
+  ],
+  "op:63": [
+   "shr_imm",
+   "ra >>> c"
+  ],
+  "op:64": [
+   "shl_imm",
+   "ra << c"
+  ],
+  "op:65": [
+   "sar",
+   "ra >> rb"
+  ],
+  "op:66": [
+   "shr",
+   "ra >>> rb"
+  ],
+  "op:67": [
+   "shl",
+   "ra << rb"
+  ],
+  "op:68": [
+   "ring_inc",
+   "the ring pointer step: s = zext(ra) + 1, L from imm13 (`ring_length`), the result s + L..."
+  ],
+  "op:69": [
+   "ring_inc_reg",
+   "ring step ra + 1, L rb"
+  ],
+  "op:70": [
+   "ring",
+   "the ring pointer step as 0x44's with s = zext(ra) + sext(R[f120_122])"
+  ],
+  "op:71": [
+   "ring_reg",
+   "the ring pointer step as 0x46's with L = rb"
+  ],
+  "op:72": [
+   "mul_48",
+   "as 0x49, the same 32 bits on every operand pair"
+  ],
+  "op:73": [
+   "mul",
+   "(ra x rb) & 0xffffffff on the ALU bus 1 word after the op, nothing in the op's own word..."
+  ],
+  "s0:0": [
+   "abd_next_ss",
+   "sat_s(|a[k+1] - b|) in lanes 0..30"
+  ],
+  "s0:1": [
+   "abd_bnext_ss",
+   "sat_s(|a - b[k+1]|) in lanes 0..30"
+  ],
+  "s0:2": [
+   "sub_next_ss",
+   "sat_s(b - a[k+1]) in lanes 0..30"
+  ],
+  "s0:3": [
+   "sub_bnext_ss",
+   "sat_s(b[k+1] - a) in lanes 0..30"
+  ],
+  "s0:4": [
+   "add_next_ss",
+   "sat_s(a[k+1] + b) in lanes 0..30"
+  ],
+  "s0:5": [
+   "abd_ss_05",
+   "sat_s(|a - b|)"
+  ],
+  "s0:6": [
+   "sub_ss_06",
+   "sat_s(b - a)"
+  ],
+  "s0:7": [
+   "add_ss_07",
+   "sat_s(a + b)"
+  ],
+  "s0:8": [
+   "clamp0_imm",
+   "clamp(b, 0, imm)"
+  ],
+  "s0:9": [
+   "clamp0_s",
+   "clamp(b, 0, s)"
+  ],
+  "s0:10": [
+   "clamp0",
+   "clamp(b, 0, a), a of either sign by the wrapped rule"
+  ],
+  "s0:11": [
+   "clamp_imm",
+   "clamp(b, ~imm, imm)"
+  ],
+  "s0:12": [
+   "clamp_s",
+   "clamp(b, ~s, s)"
+  ],
+  "s0:13": [
+   "clamp",
+   "clamp(b, ~a, a), a of either sign by the wrapped rule"
+  ],
+  "s0:14": [
+   "max_imm",
+   "max_s(b, imm); M: b > imm signed, a 32-bit mask, bit k from lane k, on M's bus one word..."
+  ],
+  "s0:15": [
+   "min_imm",
+   "min_s(b, imm); M: b <= imm signed, a 32-bit mask, bit k from lane k, on M's bus one wor..."
+  ],
+  "s0:16": [
+   "sub_imm_ss",
+   "sat_s(b - imm)"
+  ],
+  "s0:17": [
+   "add_imm_ss",
+   "sat_s(b + imm)"
+  ],
+  "s0:18": [
+   "cmpne_imm",
+   "no lane result; M: b != imm, a 32-bit mask, bit k from lane k, on M's bus one word afte..."
+  ],
+  "s0:19": [
+   "cmpeq_imm",
+   "no lane result; M: b == imm, a 32-bit mask, bit k from lane k, on M's bus one word afte..."
+  ],
+  "s0:20": [
+   "hsub_s",
+   "(b - s) / 2, ties to even"
+  ],
+  "s0:21": [
+   "hadd_s",
+   "(b + s) / 2, ties to even"
+  ],
+  "s0:22": [
+   "max_s",
+   "max_s(b, s); M: b > s signed, a 32-bit mask, bit k from lane k, on M's bus one word aft..."
+  ],
+  "s0:23": [
+   "min_s",
+   "min_s(b, s); M: b <= s signed, a 32-bit mask, bit k from lane k, on M's bus one word af..."
+  ],
+  "s0:24": [
+   "cmpne_s",
+   "no lane result; M: b != s, a 32-bit mask, bit k from lane k, on M's bus one word after ..."
+  ],
+  "s0:25": [
+   "cmpeq_s",
+   "no lane result; M: b == s, a 32-bit mask, bit k from lane k, on M's bus one word after ..."
+  ],
+  "s0:26": [
+   "sub_s_ss",
+   "sat_s(b - s)"
+  ],
+  "s0:27": [
+   "add_s_ss",
+   "sat_s(b + s)"
+  ],
+  "s0:28": [
+   "hsub",
+   "(b - a) / 2, ties to even"
+  ],
+  "s0:29": [
+   "hadd",
+   "(a + b) / 2, ties to even"
+  ],
+  "s0:30": [
+   "addc_ss",
+   "sat_s(a + b + c)"
+  ],
+  "s0:31": [
+   "addc_m",
+   "a + b + c, wrapping; M: the carry of a + b + c, a 32-bit mask, bit k from lane k, on M'..."
+  ],
+  "s0:32": [
+   "add",
+   "a + b, wrapping; M: the carry of a + b, a 32-bit mask, bit k from lane k, on M's bus on..."
+  ],
+  "s0:33": [
+   "abd_ss",
+   "sat_s(|a - b|)"
+  ],
+  "s0:34": [
+   "max",
+   "max_s(a, b); M: a < b signed, a 32-bit mask, bit k from lane k, on M's bus one word aft..."
+  ],
+  "s0:35": [
+   "min",
+   "min_s(a, b); M: a >= b signed, a 32-bit mask, bit k from lane k, on M's bus one word af..."
+  ],
+  "s0:36": [
+   "cmpne",
+   "no lane result; M: a != b, a 32-bit mask, bit k from lane k, on M's bus one word after ..."
+  ],
+  "s0:37": [
+   "cmpeq",
+   "no lane result; M: a == b, a 32-bit mask, bit k from lane k, on M's bus one word after ..."
+  ],
+  "s0:38": [
+   "abs_ss",
+   "sat_s(|a|)"
+  ],
+  "s0:39": [
+   "neg",
+   "-a, wrapping"
+  ],
+  "s0:40": [
+   "sub_ss",
+   "sat_s(b - a)"
+  ],
+  "s0:41": [
+   "add_ss",
+   "sat_s(a + b)"
+  ],
+  "s0:42": [
+   "addc_ss_m",
+   "sat_s(a + b + c); M: the signed overflow of a + b + c, a 32-bit mask, bit k from lane k..."
+  ],
+  "s0:43": [
+   "addc",
+   "a + b + c, wrapping"
+  ],
+  "s0:44": [
+   "addc_us_m",
+   "sat_u(a + b + c); M: the carry of a + b + c, a 32-bit mask, bit k from lane k, on M's b..."
+  ],
+  "s0:45": [
+   "addc_us",
+   "sat_u(a + b + c)"
+  ],
+  "s0:46": [
+   "cmpgt_imm_u",
+   "no lane result; M: b > imm unsigned, a 32-bit mask, bit k from lane k, on M's bus one w..."
+  ],
+  "s0:47": [
+   "cmple_imm_u",
+   "no lane result; M: b <= imm unsigned, a 32-bit mask, bit k from lane k, on M's bus one ..."
+  ],
+  "s0:48": [
+   "cmpgt_s_u",
+   "no lane result; M: b > s unsigned, a 32-bit mask, bit k from lane k, on M's bus one wor..."
+  ],
+  "s0:49": [
+   "cmple_s_u",
+   "no lane result; M: b <= s unsigned, a 32-bit mask, bit k from lane k, on M's bus one wo..."
+  ],
+  "s0:50": [
+   "cmplt_u",
+   "no lane result; M: a < b unsigned, a 32-bit mask, bit k from lane k, on M's bus one wor..."
+  ],
+  "s0:51": [
+   "cmpge_u",
+   "no lane result; M: a >= b unsigned, a 32-bit mask, bit k from lane k, on M's bus one wo..."
+  ],
+  "s0:52": [
+   "max_imm_u",
+   "max_u(b, imm)"
+  ],
+  "s0:53": [
+   "min_imm_u",
+   "min_u(b, imm)"
+  ],
+  "s0:54": [
+   "max_s_u",
+   "max_u(b, s)"
+  ],
+  "s0:55": [
+   "min_s_u",
+   "min_u(b, s)"
+  ],
+  "s0:56": [
+   "max_u",
+   "max_u(a, b)"
+  ],
+  "s0:57": [
+   "min_u",
+   "min_u(a, b)"
+  ],
+  "s0:58": [
+   "sub_imm_us",
+   "sat_u(b - imm)"
+  ],
+  "s0:59": [
+   "add_imm_us",
+   "sat_u(b + imm)"
+  ],
+  "s0:60": [
+   "sub_s_us",
+   "sat_u(b - s)"
+  ],
+  "s0:61": [
+   "add_s_us",
+   "sat_u(b + s)"
+  ],
+  "s0:62": [
+   "sub_us",
+   "sat_u(b - a)"
+  ],
+  "s0:63": [
+   "add_us",
+   "sat_u(a + b)"
+  ],
+  "s0:65": [
+   "rpick",
+   "a where F0[f76_79] is 0, else b"
+  ],
+  "s0:66": [
+   "mov_imm",
+   "imm"
+  ],
+  "s0:67": [
+   "mov_r",
+   "F0[f76_79]"
+  ],
+  "s0:68": [
+   "sel_imm",
+   "b where bit k of s is set, else imm"
+  ],
+  "s0:69": [
+   "sel_r",
+   "b where bit k of s is set, else F0[f76_79]"
+  ],
+  "s0:70": [
+   "sel",
+   "b where bit k of s is set, else a"
+  ],
+  "s0:75": [
+   "bits_s",
+   "bit k of s: 1 or 0"
+  ],
+  "s0:77": [
+   "mov",
+   "b"
+  ],
+  "s0:82": [
+   "get_r",
+   "no lane result; M: F0[f76_79]"
+  ],
+  "s0:96": [
+   "latch",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:97": [
+   "latch_61",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:98": [
+   "latch_62",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:99": [
+   "latch_63",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:100": [
+   "latch_64",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:101": [
+   "latch_65",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:102": [
+   "latch_66",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:103": [
+   "latch_67",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:104": [
+   "latch_68",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:105": [
+   "latch_69",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:106": [
+   "latch_6a",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:107": [
+   "latch_6b",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:108": [
+   "latch_6c",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:109": [
+   "latch_6d",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:110": [
+   "latch_6e",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:111": [
+   "latch_6f",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:112": [
+   "latch_70",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:113": [
+   "latch_71",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:114": [
+   "latch_72",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:115": [
+   "latch_73",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:116": [
+   "latch_74",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:117": [
+   "latch_75",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:118": [
+   "latch_76",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:119": [
+   "latch_77",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:120": [
+   "latch_78",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:121": [
+   "latch_79",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:122": [
+   "latch_7a",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:123": [
+   "latch_7b",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:124": [
+   "latch_7c",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:125": [
+   "latch_7d",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s0:126": [
+   "latch_7e",
+   "a of the unit's last head in the job, the value it read then (latched), 0 with none"
+  ],
+  "s1:0": [
+   "not_",
+   "~b"
+  ],
+  "s1:1": [
+   "xor",
+   "a ^ b"
+  ],
+  "s1:2": [
+   "or_",
+   "a | b"
+  ],
+  "s1:3": [
+   "and_",
+   "a & b"
+  ],
+  "s1:4": [
+   "xor_imm",
+   "b ^ imm"
+  ],
+  "s1:5": [
+   "or_imm",
+   "b | imm"
+  ],
+  "s1:6": [
+   "and_imm",
+   "b & imm"
+  ],
+  "s1:7": [
+   "xor_t",
+   "b ^ t"
+  ],
+  "s1:8": [
+   "or_t",
+   "b | t"
+  ],
+  "s1:9": [
+   "and_t",
+   "b & t"
+  ],
+  "s1:10": [
+   "shl_imm_ss",
+   "sat_s(b << n), n = imm & 15"
+  ],
+  "s1:11": [
+   "shl_imm",
+   "b << n, n = imm & 15, wrapping"
+  ],
+  "s1:12": [
+   "shr_imm",
+   "b >> n logical, n = imm & 15"
+  ],
+  "s1:13": [
+   "sar_imm",
+   "b >> n arithmetic, n = imm & 15"
+  ],
+  "s1:14": [
+   "rnd_imm",
+   "b / 2^n rounded, n = imm & 15"
+  ],
+  "s1:15": [
+   "fsh_imm_ss",
+   "sat_s((a : b) >> n), n = imm & 15"
+  ],
+  "s1:16": [
+   "frnd_imm_ss",
+   "sat_s((a : b) / 2^n rounded), n = imm & 15"
+  ],
+  "s1:17": [
+   "shl_imm_us",
+   "sat_u(b << n), n = imm & 15"
+  ],
+  "s1:18": [
+   "shl_imm_us_m",
+   "sat_u(b << n), n = imm & 15; M: a 32-bit word that fits a mask of the lanes the shift s..."
+  ],
+  "s1:19": [
+   "shl_imm_ss_13",
+   "sat_s(b << n), n = imm & 15"
+  ],
+  "s1:20": [
+   "frnd_imm",
+   "(a : b) / 2^n rounded, n = imm & 15"
+  ],
+  "s1:21": [
+   "frnd_imm_15",
+   "(a : b) / 2^n rounded, n = imm & 15"
+  ],
+  "s1:22": [
+   "fshc_imm",
+   "((a : b) >> n) + c, n = imm & 15"
+  ],
+  "s1:23": [
+   "fshc_imm_17",
+   "((a : b) >> n) + c, n = imm & 15"
+  ],
+  "s1:24": [
+   "fshc_imm_18",
+   "((a : b) >> n) + c, n = imm & 15"
+  ],
+  "s1:25": [
+   "fshc_imm_19",
+   "((a : b) >> n) + c, n = imm & 15"
+  ],
+  "s1:26": [
+   "shl_t_us",
+   "sat_u(b << t)"
+  ],
+  "s1:27": [
+   "shl_t_ss",
+   "sat_s(b << t)"
+  ],
+  "s1:28": [
+   "shl_t_us_1c",
+   "sat_u(b << t)"
+  ],
+  "s1:29": [
+   "frnd_t",
+   "(a : b) / 2^t, ties to even"
+  ],
+  "s1:30": [
+   "frnd_t_1e",
+   "(a : b) / 2^t, ties to even"
+  ],
+  "s1:31": [
+   "fshc_t",
+   "((a : b) >> n) + c, n = t & 15"
+  ],
+  "s1:32": [
+   "fshc_t_20",
+   "((a : b) >> n) + c, n = t & 15"
+  ],
+  "s1:33": [
+   "fshc_t_21",
+   "((a : b) >> n) + c, n = t & 15"
+  ],
+  "s1:34": [
+   "fshc_t_22",
+   "((a : b) >> n) + c, n = t & 15"
+  ],
+  "s1:35": [
+   "shl_t_ss_23",
+   "sat_s(b << t)"
+  ],
+  "s1:36": [
+   "shl_t",
+   "b << t, wrapping"
+  ],
+  "s1:37": [
+   "shr_t",
+   "b >> t logical"
+  ],
+  "s1:38": [
+   "sar_t",
+   "b >> t arithmetic"
+  ],
+  "s1:39": [
+   "rnd_t",
+   "b / 2^t, ties to even"
+  ],
+  "s1:40": [
+   "fsh_t_ss",
+   "sat_s((a : b) >> t)"
+  ],
+  "s1:41": [
+   "frnd_t_ss",
+   "sat_s((a : b) / 2^t), ties to even"
+  ],
+  "s1:42": [
+   "max_imm",
+   "max_s(b, imm); M: b > imm signed, a 32-bit mask, bit k from lane k, on M's bus one word..."
+  ],
+  "s1:43": [
+   "min_imm",
+   "min_s(b, imm); M: b <= imm signed, a 32-bit mask, bit k from lane k, on M's bus one wor..."
+  ],
+  "s1:44": [
+   "max_t",
+   "max_s(b, t); M: b > t signed, a 32-bit mask, bit k from lane k, on M's bus one word aft..."
+  ],
+  "s1:45": [
+   "min_t",
+   "min_s(b, t); M: b <= t signed, a 32-bit mask, bit k from lane k, on M's bus one word af..."
+  ],
+  "s1:46": [
+   "max",
+   "max_s(a, b); M: a < b signed, a 32-bit mask, bit k from lane k, on M's bus one word aft..."
+  ],
+  "s1:47": [
+   "min",
+   "min_s(a, b); M: a >= b signed, a 32-bit mask, bit k from lane k, on M's bus one word af..."
+  ],
+  "s1:48": [
+   "sub_imm_ss",
+   "sat_s(b - imm)"
+  ],
+  "s1:49": [
+   "add_imm_ss",
+   "sat_s(b + imm)"
+  ],
+  "s1:50": [
+   "addc_ss",
+   "sat_s(a + b + c)"
+  ],
+  "s1:51": [
+   "addc_m",
+   "a + b + c, wrapping; M: the carry of a + b + c, a 32-bit mask, bit k from lane k, on M'..."
+  ],
+  "s1:52": [
+   "add",
+   "a + b, wrapping; M: the carry of a + b, a 32-bit mask, bit k from lane k, on M's bus on..."
+  ],
+  "s1:53": [
+   "hadd_t",
+   "(b + t) / 2, ties to even"
+  ],
+  "s1:54": [
+   "sub_t_ss",
+   "sat_s(b - t)"
+  ],
+  "s1:55": [
+   "add_t_ss",
+   "sat_s(b + t)"
+  ],
+  "s1:56": [
+   "hadd",
+   "(a + b) / 2, ties to even"
+  ],
+  "s1:57": [
+   "abs_ss",
+   "sat_s(|a|)"
+  ],
+  "s1:58": [
+   "neg",
+   "-a, wrapping"
+  ],
+  "s1:59": [
+   "sub_ss",
+   "sat_s(b - a)"
+  ],
+  "s1:60": [
+   "add_ss",
+   "sat_s(a + b)"
+  ],
+  "s1:61": [
+   "addc_ss_m",
+   "sat_s(a + b + c); M: the signed overflow of a + b + c, a 32-bit mask, bit k from lane k..."
+  ],
+  "s1:62": [
+   "addc",
+   "a + b + c, wrapping"
+  ],
+  "s1:63": [
+   "addc_us_m",
+   "sat_u(a + b + c); M: the carry of a + b + c, a 32-bit mask, bit k from lane k, on M's b..."
+  ],
+  "s1:64": [
+   "addc_us",
+   "sat_u(a + b + c)"
+  ],
+  "s1:65": [
+   "cmpgt_imm_u",
+   "no lane result; M: b > imm unsigned, a 32-bit mask, bit k from lane k, on M's bus one w..."
+  ],
+  "s1:66": [
+   "cmple_imm_u",
+   "no lane result; M: b <= imm unsigned, a 32-bit mask, bit k from lane k, on M's bus one ..."
+  ],
+  "s1:67": [
+   "cmpgt_t_u",
+   "no lane result; M: b > t unsigned, a 32-bit mask, bit k from lane k, on M's bus one wor..."
+  ],
+  "s1:68": [
+   "cmple_t_u",
+   "no lane result; M: b <= t unsigned, a 32-bit mask, bit k from lane k, on M's bus one wo..."
+  ],
+  "s1:69": [
+   "cmplt_u",
+   "no lane result; M: a < b unsigned, a 32-bit mask, bit k from lane k, on M's bus one wor..."
+  ],
+  "s1:70": [
+   "cmpge_u",
+   "no lane result; M: a >= b unsigned, a 32-bit mask, bit k from lane k, on M's bus one wo..."
+  ],
+  "s1:71": [
+   "max_imm_u",
+   "max_u(b, imm)"
+  ],
+  "s1:72": [
+   "min_imm_u",
+   "min_u(b, imm)"
+  ],
+  "s1:73": [
+   "max_t_u",
+   "max_u(b, t)"
+  ],
+  "s1:74": [
+   "min_t_u",
+   "min_u(b, t)"
+  ],
+  "s1:75": [
+   "max_u",
+   "max_u(a, b)"
+  ],
+  "s1:76": [
+   "min_u",
+   "min_u(a, b)"
+  ],
+  "s1:77": [
+   "sub_imm_us",
+   "sat_u(b - imm)"
+  ],
+  "s1:78": [
+   "add_imm_us",
+   "sat_u(b + imm)"
+  ],
+  "s1:79": [
+   "sub_t_us",
+   "sat_u(b - t)"
+  ],
+  "s1:80": [
+   "add_t_us",
+   "sat_u(b + t)"
+  ],
+  "s1:81": [
+   "sub_us",
+   "sat_u(b - a)"
+  ],
+  "s1:82": [
+   "add_us",
+   "sat_u(a + b)"
+  ],
+  "s1:83": [
+   "mov",
+   "b"
+  ],
+  "s1:84": [
+   "get_t",
+   "no lane result; M: F1[f84_87]"
+  ],
+  "s1:85": [
+   "movx",
+   "b or nothing, on a state not identified"
+  ],
+  "s1:86": [
+   "movx_56",
+   "b or nothing, on a state not identified"
+  ],
+  "s1:87": [
+   "movx_57",
+   "b or nothing, on a state not identified"
+  ],
+  "s1:88": [
+   "movx_58",
+   "b or nothing, on a state not identified"
+  ],
+  "s1:89": [
+   "movx_59",
+   "b or nothing, on a state not identified"
+  ],
+  "s1:90": [
+   "movx_5a",
+   "b or nothing, on a state not identified"
+  ],
+  "s1:91": [
+   "movx_5b",
+   "b or nothing, on a state not identified"
+  ],
+  "s1:92": [
+   "movx_5c",
+   "b or nothing, on a state not identified"
+  ],
+  "s1:93": [
+   "movx_5d",
+   "b or nothing, on a state not identified"
+  ],
+  "s1:94": [
+   "movx_5e",
+   "b or nothing, on a state not identified"
+  ],
+  "s1:95": [
+   "movx_5f",
+   "b or nothing, on a state not identified"
+  ],
+  "s1:96": [
+   "latch",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:97": [
+   "latch_61",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:98": [
+   "latch_62",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:99": [
+   "latch_63",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:100": [
+   "latch_64",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:101": [
+   "latch_65",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:102": [
+   "latch_66",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:103": [
+   "latch_67",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:104": [
+   "latch_68",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:105": [
+   "latch_69",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:106": [
+   "latch_6a",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:107": [
+   "latch_6b",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:108": [
+   "latch_6c",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:109": [
+   "latch_6d",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:110": [
+   "latch_6e",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:111": [
+   "latch_6f",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:112": [
+   "latch_70",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:113": [
+   "latch_71",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:114": [
+   "latch_72",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:115": [
+   "latch_73",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:116": [
+   "latch_74",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:117": [
+   "latch_75",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:118": [
+   "latch_76",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:119": [
+   "latch_77",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:120": [
+   "latch_78",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:121": [
+   "latch_79",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:122": [
+   "latch_7a",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:123": [
+   "latch_7b",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:124": [
+   "latch_7c",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:125": [
+   "latch_7d",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s1:126": [
+   "latch_7e",
+   "b of the unit's last head in the job that read b, the value it read then (latched), 0 w..."
+  ],
+  "s2:0": [
+   "mul_imm_u",
+   "b x imm, low 16 bits; high half: bits 16..31 of the unsigned b x imm's 16 bits (sext7, ..."
+  ],
+  "s2:1": [
+   "mul_imm",
+   "b x imm, low 16 bits; high half: bits 16..31 of the signed b x the signed imm"
+  ],
+  "s2:2": [
+   "mul_ua",
+   "a x b, low 16 bits; high half: bits 16..31 of the unsigned a x the signed b"
+  ],
+  "s2:3": [
+   "mul_t_u",
+   "b x t, low 16 bits; high half: bits 16..31 of the unsigned b x t"
+  ],
+  "s2:4": [
+   "mul_u",
+   "a x b, low 16 bits; high half: bits 16..31 of the unsigned a x the unsigned b"
+  ],
+  "s2:5": [
+   "mul_t",
+   "b x t, low 16 bits; high half: bits 16..31 of the signed b x t"
+  ],
+  "s2:6": [
+   "mul",
+   "a x b, low 16 bits; high half: bits 16..31 of the signed a x the signed b"
+  ],
+  "s2:7": [
+   "pick",
+   "b where bit 1 of the nibble f88_91 is set, else a"
+  ],
+  "s2:8": [
+   "tpick",
+   "a where t is 0, else b"
+  ],
+  "s2:9": [
+   "ltz",
+   "0xffff where b < 0, else 0"
+  ],
+  "s2:10": [
+   "lane",
+   "the lane number 0..31"
+  ],
+  "s2:11": [
+   "gez",
+   "0xffff where b >= 0, else 0"
+  ],
+  "s2:12": [
+   "ext",
+   "no lane result; M: lane (f53_56 & 3) x 8 + (f88_91 >> 1) of L2[f57_60], sign-extended"
+  ],
+  "s2:13": [
+   "mov",
+   "b"
+  ],
+  "s2:14": [
+   "get_t",
+   "no lane result; M: F2[f88_91]"
+  ],
+  "s3:0": [
+   "rmax_u",
+   "no lane result; M: the unsigned maximum of the 32 lanes of L3[f65_68], on M's bus in th..."
+  ],
+  "s3:1": [
+   "rmin_u",
+   "no lane result; M: the unsigned minimum of the 32 lanes of L3[f65_68], on M's bus in th..."
+  ],
+  "s3:2": [
+   "rsum_u",
+   "no lane result; M: the sum, the lanes zero-extended, of the 32 lanes of L3[f65_68], on ..."
+  ],
+  "s3:3": [
+   "rmax",
+   "no lane result; M: the signed maximum, sign-extended, of the 32 lanes of L3[f65_68], on..."
+  ],
+  "s3:4": [
+   "rmin",
+   "no lane result; M: the signed minimum, sign-extended, of the 32 lanes of L3[f65_68], on..."
+  ],
+  "s3:5": [
+   "rsum",
+   "no lane result; M: the sum, the lanes sign-extended, of the 32 lanes of L3[f65_68], on ..."
+  ],
+  "s3:6": [
+   "zero",
+   "0 in every lane; what U's port writes beside it is open"
+  ],
+  "s3:7": [
+   "blk8",
+   "lanes 8j..8j + 7 := b's 8-lane block a[j] where a[j] < 4, else 0, for j = 0..3; what U'..."
+  ],
+  "s3:8": [
+   "blk16",
+   "lanes 16j..16j + 15 := b's 16-lane half a[j] where a[j] < 2, else 0, for j = 0, 1; what..."
+  ],
+  "s3:9": [
+   "perm",
+   "b[(k & 16) + a[k]] where a[k] < 16, else 0; what U's port writes beside it is open"
+  ],
+  "s3:10": [
+   "zip_lo",
+   "lanes 2k, 2k + 1 := b[k], a[k] for k = 0..15; what U's port writes beside it is open"
+  ],
+  "s3:11": [
+   "zip_hi",
+   "lanes 2k, 2k + 1 := b[16 + k], a[16 + k] for k = 0..15; what U's port writes beside it ..."
+  ],
+  "s3:12": [
+   "unzip_odd",
+   "b's odd lanes, then a's odd lanes; what U's port writes beside it is open"
+  ],
+  "s3:13": [
+   "unzip_even",
+   "b's even lanes, then a's even lanes; what U's port writes beside it is open"
+  ],
+  "s3:14": [
+   "ext_u",
+   "no lane result; M: lane f92_95 + 16 x (f31_34 bit 2) of L3[f65_68], zero-extended; what..."
+  ],
+  "s3:15": [
+   "ext",
+   "no lane result; M: lane f92_95 + 16 x (f31_34 bit 2) of L3[f65_68], sign-extended; what..."
+  ],
+  "s3:16": [
+   "ins",
+   "b with lane f92_95 + 16 x (f31_34 bit 2) := F3[f96_99]; what U's port writes beside it ..."
+  ],
+  "s3:17": [
+   "mov_imm",
+   "an immediate in every lane; what U's port writes beside it is open"
+  ],
+  "s3:18": [
+   "ltz",
+   "0xffff where b < 0, else 0; what U's port writes beside it is open"
+  ],
+  "s3:19": [
+   "gez",
+   "0xffff where b >= 0, else 0; what U's port writes beside it is open"
+  ],
+  "s3:20": [
+   "lane",
+   "the lane number 0..31; U's port beside it writes nothing"
+  ],
+  "s3:21": [
+   "ins_reg",
+   "b with lane F3[f92_95] & 31 := F3[f96_99]; what U's port writes beside it is open"
+  ],
+  "s3:22": [
+   "ext_reg_u",
+   "no lane result; M: lane F3[f92_95] & 31 of L3[f65_68], zero-extended; what U's port wri..."
+  ],
+  "s3:23": [
+   "ext_reg",
+   "no lane result; M: lane F3[f92_95] & 31 of L3[f65_68], sign-extended; what U's port wri..."
+  ],
+  "s3:24": [
+   "bcast",
+   "F3[f96_99] in every lane: a broadcast; U's port beside it writes nothing"
+  ],
+  "s3:25": [
+   "mov",
+   "b; U's port beside it writes nothing"
+  ],
+  "s3:26": [
+   "save_unk",
+   "no lane result; U's port: U's lanes 0..3 a content not identified, lanes 4..31 not read..."
+  ],
+  "s3:27": [
+   "shift_save_hi",
+   "b moved up by n = f92_95 = 1..4: lane k := b[k + n], the top n lanes U's lanes 0..n-1; ..."
+  ],
+  "s3:28": [
+   "shift_save_lo",
+   "as 0x1b at f92_95 = 1..5, 8 and 11..15; 6, 7, 9 and 10 not predicted; U's port: b's lan..."
+  ],
+  "s3:29": [
+   "save_unk_1d",
+   "no lane result; U's port: U's lanes 0..3 a content not identified, lanes 4..31 not read..."
+  ],
+  "s3:30": [
+   "save_hi",
+   "no lane result; U's port: b's lanes 28..31 into U's lanes 0..3"
+  ],
+  "s3:31": [
+   "save_lo",
+   "no lane result; U's port: b's lanes 0..3 into U's lanes 0..3"
+  ],
+  "s3:32": [
+   "mov_save_hi",
+   "b; U's port: b's lanes 28..31 into U's lanes 0..3"
+  ],
+  "s3:33": [
+   "mov_save_lo",
+   "b; U's port: b's lanes 0..3 into U's lanes 0..3"
+  ],
+  "s3:34": [
+   "shift",
+   "as 0x1b at f92_95 = 1..5, 8 and 11..15; 6, 7, 9 and 10 not predicted; U's port beside i..."
+  ],
+  "s3:35": [
+   "mov_save_open",
+   "b; what U's port writes beside it is open"
+  ],
+  "s3:36": [
+   "get_val",
+   "no lane result; M: F3[f96_99]; what U's port writes beside it is open"
+  ],
+  "s3:37": [
+   "none",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:38": [
+   "none_26",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:39": [
+   "none_27",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:40": [
+   "none_28",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:41": [
+   "none_29",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:42": [
+   "none_2a",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:43": [
+   "none_2b",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:44": [
+   "none_2c",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:45": [
+   "none_2d",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:46": [
+   "none_2e",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:47": [
+   "none_2f",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:48": [
+   "none_30",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:49": [
+   "none_31",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:50": [
+   "none_32",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:51": [
+   "none_33",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:52": [
+   "none_34",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:53": [
+   "none_35",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:54": [
+   "none_36",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:55": [
+   "none_37",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:56": [
+   "none_38",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:57": [
+   "none_39",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:58": [
+   "none_3a",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:59": [
+   "none_3b",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:60": [
+   "none_3c",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:61": [
+   "none_3d",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "s3:62": [
+   "none_3e",
+   "no lane result; what U's port writes beside it is open"
+  ],
+  "x0:0": [
+   "cmpne_imm",
+   "a != sK"
+  ],
+  "x0:1": [
+   "cmpeq_imm",
+   "a == sK"
+  ],
+  "x0:2": [
+   "sub_imm",
+   "a - zK"
+  ],
+  "x0:3": [
+   "add_imm",
+   "a + zK"
+  ],
+  "x0:4": [
+   "cmple_imm",
+   "a <= sK signed"
+  ],
+  "x0:5": [
+   "cmplt_imm",
+   "a < sK signed"
+  ],
+  "x0:6": [
+   "cmple_imm_u",
+   "a <= zK unsigned"
+  ],
+  "x0:7": [
+   "cmplt_imm_u",
+   "a < zK unsigned"
+  ],
+  "x0:8": [
+   "cmple_u",
+   "a <= b unsigned"
+  ],
+  "x0:9": [
+   "cmplt_u",
+   "a < b unsigned"
+  ],
+  "x0:10": [
+   "cmple",
+   "a <= b signed"
+  ],
+  "x0:11": [
+   "cmplt",
+   "a < b signed"
+  ],
+  "x0:12": [
+   "cmpne",
+   "a != b"
+  ],
+  "x0:13": [
+   "cmpeq",
+   "a == b"
+  ],
+  "x0:14": [
+   "abs",
+   "abs(b)"
+  ],
+  "x0:15": [
+   "neg",
+   "-b"
+  ],
+  "x0:16": [
+   "sub",
+   "a - b"
+  ],
+  "x0:17": [
+   "add",
+   "a + b"
+  ],
+  "x0:18": [
+   "orhi_imm",
+   "a | zK << 16"
+  ],
+  "x0:19": [
+   "mov_imm_u",
+   "zK"
+  ],
+  "x0:20": [
+   "mov_imm",
+   "sK"
+  ],
+  "x0:21": [
+   "mov",
+   "b"
+  ],
+  "x0:22": [
+   "none",
+   "no result on the ALU bus"
+  ],
+  "x0:23": [
+   "none_17",
+   "no result on the ALU bus"
+  ],
+  "x0:24": [
+   "none_18",
+   "no result on the ALU bus"
+  ],
+  "x0:25": [
+   "none_19",
+   "no result on the ALU bus"
+  ],
+  "x0:26": [
+   "store_1a",
+   "stores O[f69_71] to vector A[a] + sK; scalar: sK + 1"
+  ],
+  "x0:27": [
+   "store",
+   "stores O[f69_71] to vector A[a] + sK; scalar: sK + 1"
+  ],
+  "x0:28": [
+   "load_1c",
+   "loads vector A[a] + sK, delivered 4 words later; scalar: sK + 1"
+  ],
+  "x0:29": [
+   "load",
+   "loads vector A[a] + sK, delivered 4 words later; scalar: sK + 1"
+  ],
+  "x0:30": [
+   "store_reg_1e",
+   "stores O[f69_71] to vector A[a] + A[b]; scalar: b + 1"
+  ],
+  "x0:31": [
+   "store_reg",
+   "stores O[f69_71] to vector A[a] + A[b]; scalar: b + 1"
+  ],
+  "x0:32": [
+   "load_reg_20",
+   "loads vector A[a] + A[b], delivered 4 words later; scalar: b + 1"
+  ],
+  "x0:33": [
+   "load_reg",
+   "loads vector A[a] + A[b], delivered 4 words later; scalar: b + 1"
+  ],
+  "x0:34": [
+   "none_22",
+   "no result on the ALU bus"
+  ],
+  "x0:35": [
+   "zero",
+   "0"
+  ],
+  "x0:36": [
+   "zero_24",
+   "0"
+  ],
+  "x0:37": [
+   "zero_25",
+   "0"
+  ],
+  "x0:38": [
+   "zero_26",
+   "0"
+  ],
+  "x0:39": [
+   "zero_27",
+   "0"
+  ],
+  "x0:40": [
+   "zero_28",
+   "0"
+  ],
+  "x0:41": [
+   "zero_29",
+   "0"
+  ],
+  "x0:42": [
+   "zero_2a",
+   "0"
+  ],
+  "x0:43": [
+   "zero_2b",
+   "0"
+  ],
+  "x0:44": [
+   "zero_2c",
+   "0"
+  ],
+  "x0:45": [
+   "zero_2d",
+   "0"
+  ],
+  "x0:46": [
+   "zero_2e",
+   "0"
+  ],
+  "x0:47": [
+   "zero_2f",
+   "0"
+  ],
+  "x0:48": [
+   "zero_30",
+   "0"
+  ],
+  "x0:49": [
+   "zero_31",
+   "0"
+  ],
+  "x0:50": [
+   "zero_32",
+   "0"
+  ],
+  "x0:51": [
+   "zero_33",
+   "0"
+  ],
+  "x0:52": [
+   "zero_34",
+   "0"
+  ],
+  "x0:53": [
+   "zero_35",
+   "0"
+  ],
+  "x0:54": [
+   "zero_36",
+   "0"
+  ],
+  "x0:55": [
+   "zero_37",
+   "0"
+  ],
+  "x0:56": [
+   "zero_38",
+   "0"
+  ],
+  "x0:57": [
+   "zero_39",
+   "0"
+  ],
+  "x0:58": [
+   "zero_3a",
+   "0"
+  ],
+  "x0:59": [
+   "zero_3b",
+   "0"
+  ],
+  "x0:60": [
+   "zero_3c",
+   "0"
+  ],
+  "x0:61": [
+   "zero_3d",
+   "0"
+  ],
+  "x0:62": [
+   "zero_3e",
+   "0"
+  ],
+  "x1:0": [
+   "cmpne_imm",
+   "a != sK"
+  ],
+  "x1:1": [
+   "cmpeq_imm",
+   "a == sK"
+  ],
+  "x1:2": [
+   "sub_imm",
+   "a - zK"
+  ],
+  "x1:3": [
+   "add_imm",
+   "a + zK"
+  ],
+  "x1:4": [
+   "cmple_imm",
+   "a <= sK signed"
+  ],
+  "x1:5": [
+   "cmplt_imm",
+   "a < sK signed"
+  ],
+  "x1:6": [
+   "cmple_imm_u",
+   "a <= zK unsigned"
+  ],
+  "x1:7": [
+   "cmplt_imm_u",
+   "a < zK unsigned"
+  ],
+  "x1:8": [
+   "cmple_u",
+   "a <= b unsigned"
+  ],
+  "x1:9": [
+   "cmplt_u",
+   "a < b unsigned"
+  ],
+  "x1:10": [
+   "cmple",
+   "a <= b signed"
+  ],
+  "x1:11": [
+   "cmplt",
+   "a < b signed"
+  ],
+  "x1:12": [
+   "cmpne",
+   "a != b"
+  ],
+  "x1:13": [
+   "cmpeq",
+   "a == b"
+  ],
+  "x1:14": [
+   "abs",
+   "abs(b)"
+  ],
+  "x1:15": [
+   "neg",
+   "-b"
+  ],
+  "x1:16": [
+   "sub",
+   "a - b"
+  ],
+  "x1:17": [
+   "add",
+   "a + b"
+  ],
+  "x1:18": [
+   "orhi_imm",
+   "a | zK << 16"
+  ],
+  "x1:19": [
+   "mov_imm_u",
+   "zK"
+  ],
+  "x1:20": [
+   "mov_imm",
+   "sK"
+  ],
+  "x1:21": [
+   "mov",
+   "b"
+  ],
+  "x1:22": [
+   "andn",
+   "~a & b"
+  ],
+  "x1:23": [
+   "nor",
+   "~a & ~b"
+  ],
+  "x1:24": [
+   "xor",
+   "a ^ b"
+  ],
+  "x1:25": [
+   "or_",
+   "a | b"
+  ],
+  "x1:26": [
+   "and_",
+   "a & b"
+  ],
+  "x1:27": [
+   "not_",
+   "~b"
+  ],
+  "x1:28": [
+   "hand",
+   "no result on the ALU bus: with a = B[0] hands B[b] to the stream engine, read before th..."
+  ],
+  "x1:29": [
+   "wait",
+   "no result on the ALU bus: with a = B[0] hands nothing and waits for one command of the ..."
+  ],
+  "x1:30": [
+   "div",
+   "no result on the ALU bus in its own word: a / b signed on X1's result bus 4 words later"
+  ]
+ }
+}
