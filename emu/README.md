@@ -1742,22 +1742,42 @@ failed expect, a local file a step cannot write (a `shot`, a `card-get`, a `--ca
 (CODE)`), or an option refused (a patch, the nvram file, a `--card-put`, an `--out` it cannot make); 2 a usage error. A
 failure ends the run: no step after it runs, and nothing is retried or swallowed.
 
-**A mod that loads its code from the card.** Put the mod's release folder on a formatted card and name the RAM it loads
-its code into:
+**A mod that loads its code from the card.** Put the mod's folder on a formatted card, start its loader from a script,
+and take its log off at the end. OMKit on the OM-5 II (E148), with `CARD` a folder that holds the release's `OMKIT` folder
+and nothing else (the zip's licences and checksums have long names, which are refused):
 
 ```sh
-node emu/bin/card.mjs new card.omsd
-node emu/bin/session.mjs --model E148 --patch patch.json --card card.omsd --card-dir release/card \
-    --mod-code 0x6345a000-0x6375a000 --script start.txt --script flow.txt
+node emu/bin/card.mjs new card.omsd --model E148
+node emu/bin/session.mjs --model E148 --patch patch.json --card card.omsd --card-dir CARD --nand bin \
+    --mod-code 0x6345a000-0x6375a000 --script start.txt 's1 ok ok wait:1500' power:off \
+    --card-get OMKIT/LOG/CORE.LOG=CORE.LOG
 ```
 
-`--card-dir DIR` (repeatable, needs `--card`) puts every file under DIR on the card at the same path, as `--card-put`
-puts one: short (8.3) names only, a link refused, and a path given twice refused. `--mod-code 0xLO-0xHI` (repeatable, hi
-exclusive, either DRAM view) names RAM outside the main code block (H-MODCODE, Patch overlays). What the camera does at
-its start and the lab does not run, such as the callback a loader hangs on, is the script's to do with `call:` and
-`write:` tokens; keep those in a file per body, and the summary's `pokes` and `calls` list them. The lab has no caches,
-so a mod whose cache handling is wrong still runs here. The example's range is OMKit's on the OM-5 II (D, from its
-loader); the command has not been run on a body's firmware yet (?).
+`start.txt`, what this body's start does and the lab does not run:
+
+```
+wait:1500
+write:0x61e43b88=00f00000            # the card mounted
+write:0xa26e2694=ff030000            # the boot's sections and stages ready
+write:0xa26e2698=ff030000
+write:0x6084417a=ca77                # skips the wait on the bus buffer's drain, a register the lab does not model
+call:0x605af510:space=runtime        # the loader's hook, which the camera calls from FastEndCb
+wait:3000
+write:0x608442e6=dff01c              # the data cache drop a bare return, once the core has checked its bytes
+```
+
+- `--card-dir DIR` (repeatable, needs `--card`) puts every file under DIR on the card at the same path, as `--card-put`
+  puts one: short (8.3) names only, a link refused, and a path given twice refused.
+- `--mod-code 0xLO-0xHI` (repeatable, hi exclusive, either DRAM view) names RAM outside the main code block (H-MODCODE,
+  Patch overlays). It is needed when the loaded code starts a task of its own or calls the kernel's cache flush.
+- `--nand bin` (`extract` by default) reads the whole NAND from the model's `.BIN` (in `fw/` or `$OM_FW_DIR`). On a body
+  without the native resource loader (all but E143, E146 and E147) a mod's read of the update's blocks is answered only
+  with it (S-UPDNAND); without it such a read stops the session.
+
+X (2026-12-24, caduceus-om5 v0.3.0-alpha1, its OMKit core 1.47): the core starts from the card, loads its extension and
+five modules with the effects on, opens Studio from the control panel and logs a clean power-off. It starts no task of
+its own there, so `mod_tasks` is empty. The pokes are in the summary's `pokes`. The lab has no caches by default, so a mod
+whose cache handling is wrong still runs here (`--strict cache` has a model of the data cache).
 
 **The scripting contract.** Stable, for projects that script om-emu: the module `host/session.mjs` with
 `openSession(options)` (options `model`, `patch`, `main`, `card`, `noCard`, `cardPut`, `cardDir`, `cardGet`, `modCode`,

@@ -751,6 +751,7 @@ export class Player {
     if (this.session?.lab?.sim?.loads) used.push('S-STALERAM');                            // the loaded-ranges mode (sim.mjs)
     if (this.patch_tasks.size || this.session?.lab?.lt?.patch_tasks?.length) used.push('H-PATCHTASK');   // a task a patch overlay made started (kernel.mjs), in any session
     if (this.mod_tasks_doc().length || this.session?.lab?.mod_flushes?.length) used.push('H-MODCODE');     // a task or a cache flush of code a modification loaded (patchaudit.mjs ModCode)
+    if (this.session?.storage?.update_reads) used.push('S-UPDNAND');                         // the update's blocks read from the NAND (storage.mjs)
     if (this.session?.lab?.patch_flushes?.length) used.push('H-PATCHFLUSH');                // a patch overlay's own cache flush answered (menu.mjs K-CFLUSH)
     if (this.session?.lab?.iic_answered) used.push('S-IICWAIT');                            // a body whose firmware waits on the IIC bus
     if (this.session?.camapp?.dispsync_released) used.push('S-DISPSYNC');                   // a body whose GUI synced its display updates

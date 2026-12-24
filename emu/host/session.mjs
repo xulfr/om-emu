@@ -37,7 +37,8 @@
 //   languages and kept across restart), osdErrors 'fail' (the default: a step with an OSD engine refusal fails) | 'report'
 //   (the step's record only lists it), nand 'extract' (the default: unpacked/<code>'s NAND extract, whose records stop
 //   at 64 KiB but for Grainy Film's grain, src/fw/nand.mjs KEPT_RESOURCES) | 'bin' (the whole NAND read from the model's
-//   .BIN, checks/lib/env.mjs loadNandBin: a record the extract does not keep),
+//   .BIN, checks/lib/env.mjs loadNandBin: a record the extract does not keep, and on
+//   a body without a NAND extract the update's blocks, S-UPDNAND),
 //   out DIR (session-N.json logs; relative paths of the tokens resolve
 //   against it), settle MS (the lab time after a press, a dial or a switch; default 600), tokens [TEXT...]
 //   (checked before the boot: a token the grammar or the model does not have throws TokenError), say(line) (the human
