@@ -171,10 +171,10 @@ adds or reorders them rebuilds every direct map, from the memo of its searches i
 - **The display sync of the ported bodies:** S-DISPSYNC stands in for the camera's release of the start's sync. On the
   E118 family it comes at the display's first image update (D, I; finding 100); E137's code is not checked.
 - **Serial devices.** The internal charger's transfers run through the driver's transfer starts (S-SIOIIC, S-CHARGER;
-  4.7.md 4.7.5). The TG bodies' pressure sensor and compass measure too (finding 195). Open: the controller at its
-  registers; the samples of the TG bodies' accelerometer, without which the compass's bearing has no tilt; E144's
-  charger (S-INTCHA) as an S-SIOIIC device; the TG-5 frames' teal background and why E145's panel takes two samples a
-  pixel (?); the boot key's second factor on E133.
+  4.7.md 4.7.5). The TG bodies' pressure sensor and compass measure too (finding 195), and E144's and E148's charger
+  and IO expander are devices there (4.7.63). Open: the controller at its registers; the samples of the TG bodies'
+  accelerometer, without which the compass's bearing has no tilt; the TG-5 frames' teal background and why E145's panel
+  takes two samples a pixel (?); the boot key's second factor on E133.
 - **The E143 family's USB connection.** The idle is without a cable by default, a plug with `--usb host` brings the USB
   select screen and a choice starts the USB tasks and the controller, which wait for a host (4.10.md 4.10.4 to 4.10.8).
   For tests a scripted PTP host above the controller runs RAW/Control's operations, and on E143 the PC's shooting
