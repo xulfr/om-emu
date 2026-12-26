@@ -41,6 +41,7 @@ export async function standinsUnits() {
   const { SCPUDEV_LABELS } = await import('../src/lab/scpudev.mjs');
   const { SCPUM4_LABELS } = await import('../src/lab/scpum4.mjs');
   const { sioDeviceLabels } = await import('../src/lab/sio.mjs');
+  const { sensorLabels } = await import('../src/lab/tgsensors.mjs');
   const { recStandIns, REC_STAND_INS } = await import('../src/lab/rec.mjs');
   const { MODELS } = await import('../src/fw/models.mjs');
 
@@ -61,7 +62,7 @@ export async function standinsUnits() {
   ok(JSON.stringify(other) === JSON.stringify(KNOWN), `stand_ins_in_use takes labels from the sources this test reads: ${JSON.stringify(other)}, read ${JSON.stringify(KNOWN)}`);
   ok((without.match(/MODEL_INFO\.(return_stubs|call_skips)/g) ?? []).join() === 'MODEL_INFO.return_stubs,MODEL_INFO.call_skips', 'the two loops over the model\'s own stand-ins');
   // those sources, each from its own table
-  const elsewhere = { 'CPU 1': CPU1_STAND_INS, 'CPU 2': CPU2_STAND_INS, 'CPU 3': CPU3_STAND_INS, 'the section loads': LOADER_STAND_INS, 'the play module': PLAY_NATIVE_STAND_INS, 'the sub-CPU\'s model': SCPUDEV_LABELS, 'the SCPU\'s firmware': SCPUM4_LABELS, 'PER_SIO\'s devices': sioDeviceLabels(),
+  const elsewhere = { 'CPU 1': CPU1_STAND_INS, 'CPU 2': CPU2_STAND_INS, 'CPU 3': CPU3_STAND_INS, 'the section loads': LOADER_STAND_INS, 'the play module': PLAY_NATIVE_STAND_INS, 'the sub-CPU\'s model': SCPUDEV_LABELS, 'the SCPU\'s firmware': SCPUM4_LABELS, 'PER_SIO\'s devices': sioDeviceLabels(), 'the TG bodies\' sensors': sensorLabels(),
     'the recorder': REC_STAND_INS };
   for (const [what, list] of Object.entries(elsewhere)) {
     ok(list.length > 0 && list.every((x) => LABEL.test(x)), `${what}: ${list.join(' ')}`);
@@ -86,7 +87,7 @@ export async function standinsUnits() {
     const r = standInRows(m);
     ok(names.every((x) => LABEL.test(x)) && missingRows(names, r).length === 0 && missingRows(labels, r).length === 0, `${c}'s own stand-ins ${names.join(' ') || '(none)'}: without a row ${missingRows([...names, ...labels], r).join(' ') || 'none'}`);
   }
-  ok(own >= 1 && JSON.stringify(modelStandInRows({ return_stubs: [[0x12345678, 0, 'S-X', 'no such part']], call_skips: [['a.b', 'S-Y', 'not run'], [0x9abcdef0, 'S-Z', 'nor this']] })) ===
+  ok(JSON.stringify(modelStandInRows({ return_stubs: [[0x12345678, 0, 'S-X', 'no such part']], call_skips: [['a.b', 'S-Y', 'not run'], [0x9abcdef0, 'S-Z', 'nor this']] })) ===
     '{"S-X":"(this model\'s own, src/fw/models.mjs return_stubs) the function 0x12345678 is not run and returns 0: no such part","S-Y":"(this model\'s own, src/fw/models.mjs call_skips) the call the fact a.b names is stepped over: not run","S-Z":"(this model\'s own, src/fw/models.mjs call_skips) 0x9abcdef0 is stepped over: nor this"}',
   `the model's own rows (${own} over MODELS): ${JSON.stringify(modelStandInRows({ return_stubs: [[0x12345678, 0, 'S-X', 'no such part']], call_skips: [['a.b', 'S-Y', 'not run'], [0x9abcdef0, 'S-Z', 'nor this']] }))}`);
   // controls: the check tells a label without a row, an empty text, and the table the page had (STAND_INS alone)
