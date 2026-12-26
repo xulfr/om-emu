@@ -67,11 +67,12 @@
 // own name for it and for the value (value_name): setting:44, setting:MODE_MOVIE; a name is this body's, read from its .BIN, and one it lacks is a
 // usage error), setting:ID:bank=N[,row=0|1] (the word a custom mode's bank keeps for it, whatever the mode dial's position;
 // on E143 banks 5 to 8 are what the dial's C1 to C4 recall, 1 to 4 what the menu's Recall reads, 0 the dial's other
-// positions'; the stored word, not the getter's value), card-ls, card-get:DOS/PATH=LOCAL, card-put:DOS/PATH=LOCAL (the file as it is on the first slot's card
+// positions'; the stored word, not the getter's value), photo and photo:steps (the settings a photo taken now
+// would be made with, without taking it, host/photosettings.mjs), card-ls, card-get:DOS/PATH=LOCAL, card-put:DOS/PATH=LOCAL (the file as it is on the first slot's card
 // while the camera runs, by taking the card out, writing it and putting it in again), card-photo:LOCAL (a JPEG put there
 // for playback, as bin/card.mjs put --photo makes it, under the next DCF name, which the record's put field gives),
 // exif:DOS/PATH, and the checks expect:gui=NAME (or ~TEXT),
-// expect:mem:ADDR=HEX (or !=HEX), expect:setting:ID=V (or NAME, or !=V), expect:card:DOS/PATH, expect:standin:NAME, expect:exif:DOS/PATH:FIELD=TEXT (or ~TEXT); a card path may end in a
+// expect:mem:ADDR=HEX (or !=HEX), expect:setting:ID=V (or NAME, or !=V), expect:photo:SETTING=V (or !=V), expect:card:DOS/PATH, expect:standin:NAME, expect:exif:DOS/PATH:FIELD=TEXT (or ~TEXT); a card path may end in a
 // pattern with * and ? (the last match by name). Relative LOCAL and FILE paths of the tokens resolve against --out.
 // Traces and stops: trace:PC[,PC...][:stack=N] and trace:mem:ADDR:LEN[:r|w|rw] record each hit in the later steps'
 // records, with N stack words per pc hit (trace:off disarms), a PC@N core N's arrivals alone (0 to 3; a plain PC any

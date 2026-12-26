@@ -98,6 +98,7 @@
 // card:out / card:in tokens (test_nocard.mjs nocardUnits), the MCP server's protocol (test_mcp.mjs mcpUnits), play's WAIT:ms in slices (test_waitslice.mjs waitSliceUnits), and the still's stage builders' read-set bookkeeping and
 // pins (test_stages.mjs stagesUnits, A-STAGEJOB). An update file packed and read back (test_fwcheck.mjs fwcheckUnits).
 // tools/olyfw.py and tools/omfw_download.sh on made-up files and replies (test_fwtools.mjs; python3, else not run).
+// The settings of a photo without taking it, on a synthetic image (test_photosettings.mjs photoSettingsUnits).
 // bin/test.mjs runs all of these too, with everything else (and checks that every unit imported here is called there).
 // Also here and there, the small units: the memory map's rules at addRegion (test_mem.mjs memUnits).
 // The GIO key pins' groups on made-up pins (test_giokeys.mjs gioGroupUnits), and the touch INT's pin 110 in pin 108's
@@ -247,6 +248,7 @@ import { nocardUnits } from '../test/test_nocard.mjs';
 import { wpcardUnits } from '../test/test_wpcard.mjs';
 import { waitSliceUnits } from '../test/test_waitslice.mjs';
 import { stagesUnits } from '../test/test_stages.mjs';
+import { photoSettingsUnits } from '../test/test_photosettings.mjs';
 import { fwcheckUnits } from '../test/test_fwcheck.mjs';
 import { fwtoolsUnits } from '../test/test_fwtools.mjs';
 import { replayPhaseTests } from '../test/test_replay_phase.mjs';
@@ -377,6 +379,7 @@ report('the session\'s card tokens: card:out, card:in and the second slot\'s, th
 report('a card\'s lock switch: card:lock and card:unlock, the media status PROTECT, the holder\'s and the logs\' lock (test_wpcard.mjs)', await wpcardUnits());
 report('play\'s WAIT:ms in 50 ms slices with the camera application\'s tick between them, on a fake lab, and the controls (test_waitslice.mjs)', waitSliceUnits());
 report('the still\'s stage builders: read sets, pins, the three bodies\' tables and the pins that agree between them (test_stages.mjs, A-STAGEJOB)', stagesUnits());
+report('the settings of a photo without taking it (host/photosettings.mjs, src/fw/photofacts.mjs) on a synthetic image', await photoSettingsUnits());
 report('an update file packed and read back, a head and tail that differ refused, the updater\'s validator found (test_fwcheck.mjs)', await fwcheckUnits());
 report('tools/olyfw.py on a cut container, tools/omfw_download.sh on an HTTP error or a short file (test_fwtools.mjs)', fwtoolsUnits());
 report('firmware map units (coverage option, decoder, union, blocks)', fwmapUnits());
