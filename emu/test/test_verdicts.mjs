@@ -126,6 +126,14 @@ export async function waitUnits() {
   ok(w.blocked() === null && w.tasks[1].own.id === 3, 'a deep wait learned first is replaced by the loop\'s');
   put(2, DEEP); at(w, 2 * B + 1); at(w, 3 * B + 1);
   ok(w.blocked()?.on === 'data queue 0x5d', 'and is then a wait for something else');
+  // the camera asleep (S-STANDBY): no wait counts, and one that goes on after the wake counts from there
+  let asleep = true;
+  w = make(); w.asleep = () => asleep; put(1, OWN); put(2, OWN); asleep = false; at(w, 0); put(2, DEEP); asleep = true; at(w, 1); at(w, 3 * B);
+  ok(w.blocked() === null && w.pending() === null, 'asleep, however long, is none');
+  asleep = false; at(w, 3 * B + 1); at(w, 4 * B);
+  ok(w.blocked() === null, 'awake again: counted from the wake');
+  at(w, 4 * B + 1);
+  ok(w.blocked()?.task === 2, 'and reported at the bound from there');
   // the stack's words that follow a CALL of the image
   const img = new Uint8Array(0x400); img.set(call(0x100, 0x200, 8), 0x100); img.set(call(0x140, 0x200, 8), 0x140);
   const words = [7, IMAGE_BASE + 0x145, 0x12345678, IMAGE_BASE + 0x146, IMAGE_BASE + 0x105];

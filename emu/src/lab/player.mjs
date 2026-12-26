@@ -610,7 +610,7 @@ export class Player {
     this.idle_slices = [];
     s.on_idle_tick = (t) => { this.idle_slices.push(t); };
     this.session = s;
-    this.app_wait = watchApp(s.lab);           // the application stands in its own queue's wait here, at the shooting screen
+    this.app_wait = watchApp(s.lab, () => !!s.camapp?.sleeper?.asleep);   // the application stands in its own queue's wait here, at the shooting screen
     this.patch_audit = patchAudit(s.lab);      // a patch overlay's audit after the bring-up (src/lab/patchaudit.mjs)
     this.down.clear();
     this.touch_last = null;

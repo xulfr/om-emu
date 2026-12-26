@@ -3,6 +3,7 @@
 // test_sleep.mjs. With the option sleep on:
 //     sleepWake   the sleep timer runs out: the application turns its screens off and asks for the standby; the camera
 //                 sleeps in lab time, a key wakes it to the shooting screen, and MENU then opens the menu
+//     sleepCable  the USB cable (--usb storage) wakes it too, and the card is lent to the computer
 //     sleepLimit  no input until the standby's time limit: the application powers the camera off, down to the supply cut;
 //                 the session is off and a restart starts the camera again
 // and without it, the default:
@@ -25,9 +26,9 @@ const ok = (cond, what) => { checks++; if (!cond) bad.push(what); };
 const { openSession } = await import('../host/session.mjs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'om-sleep-'));
 let n = 0;
-async function session(name, nvram, f, sleep = 'off') {
+async function session(name, nvram, f, sleep = 'off', usb = 'cable') {
   const say = [], k = n++;
-  const rs = await openSession({ model: process.env.OM_EMU_MODEL, settle: 1500, sleep, nvram: nvram ? path.join(dir, `${k}.json`) : null, out: path.join(dir, `out${k}`), say: (x) => say.push(x) });
+  const rs = await openSession({ model: process.env.OM_EMU_MODEL, settle: 1500, sleep, usb, nvram: nvram ? path.join(dir, `${k}.json`) : null, out: path.join(dir, `out${k}`), say: (x) => say.push(x) });
   const lab = () => rs.player.session.lab, app = () => rs.player.session.camapp;
   const step = (t) => {
     const r = rs.step(t);
@@ -52,6 +53,9 @@ async function sleepWake() {
     ok(sleep.asleep && limit === 300000 && sleep.fills === 3 && w.phase === 'running', `sleepWake: asleep ${JSON.stringify(sleep.asleep)}, ${sleep.fills} fills, phase ${w.phase}`);
     const used = rs.player.stand_ins_in_use();
     ok(['S-STANDBY', 'A-STANDBY-1', 'S-SLEEPFILL', 'S-PORTEXP', 'H-PORTEXPTASK', 'S-SMBCHARGER'].every((x) => used.includes(x)), `sleepWake: stand-ins in use: ${used.join(' ')}`);
+    // longer than the bound of a blocked application (src/lab/appwait.mjs BOUND_NS): the standby's wait is none
+    const long = step('wait:8000');
+    ok(sleep.asleep && !long.app_blocked && long.phase === 'running', `sleepWake: still asleep 8 s on, not called blocked: ${JSON.stringify(long.app_blocked ?? null)}`);
     step('ok');
     const r = step('wait:1000'), [s] = sleep.sleeps;
     ok(!sleep.asleep && sleep.sleeps.length === 1 && s.answer === 0 && s.ms > 500, `sleepWake: woken by the key: ${JSON.stringify(sleep.sleeps)}`);
@@ -59,6 +63,17 @@ async function sleepWake() {
     const m = step('menu');
     ok(MENU.test(m.gui), `sleepWake: MENU opens the menu after the wake: ${m.gui}`);
   }, 'on');
+}
+// the cable of --usb storage wakes the camera as every other input does, and the visit goes on
+async function sleepCable() {
+  await session('sleepCable', false, async ({ step, due, app }) => {
+    due();
+    step('wait:1000');
+    ok(app().sleeper.asleep, 'sleepCable: asleep before the plug');
+    const r = step('usb:plug'), [s] = app().sleeper.sleeps;
+    ok(!app().sleeper.asleep && s?.answer === 0 && s.why === 'usb plug', `sleepCable: woken by the plug: ${JSON.stringify(app().sleeper.sleeps)}`);
+    ok(r.usb?.lent, `sleepCable: the card is lent to the computer: ${JSON.stringify(r.usb)}`);
+  }, 'on', 'storage');
 }
 async function sleepLimit() {
   await session('sleepLimit', true, async ({ step, due, lab, app, say }) => {
@@ -87,7 +102,7 @@ async function awake() {
 }
 
 try {
-  await sleepWake(); await sleepLimit(); await awake(); await leverOff(true); await leverOff(false);
+  await sleepWake(); await sleepCable(); await sleepLimit(); await awake(); await leverOff(true); await leverOff(false);
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 console.log(`${process.env.OM_EMU_MODEL} power-off to the supply cut and sleep: ${checks - bad.length}/${checks}`);
 bad.forEach((x) => console.log('  ', x));

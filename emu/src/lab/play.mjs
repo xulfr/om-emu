@@ -4012,6 +4012,7 @@ export class PlaySession extends N.NavSession {
     this.begin(`${String(this.steps.length).padStart(2, '0')}-${tag}`);
     let done = null;
     if (cable) {
+      this.camapp.sleeper?.wake(tag);
       if (!this.usb_used) this.usb_storage_start(store);
       this.usb_used = true;
       this.usb_plugged = plug;

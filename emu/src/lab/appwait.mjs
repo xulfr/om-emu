@@ -7,7 +7,9 @@
 // own work, learned at each session's start and not an id written down here; where it starts in the middle of some work
 // (E143's event task, X), the first one nearer the top of its stack takes its place, the loop's own receive. An endless
 // wait for anything else that is still the same one BOUND_NS of lab time later is reported, and the step fails. Memory
-// is read, nothing else: what the firmware and the lab do stays as it was.
+// is read, nothing else: what the firmware and the lab do stays as it was. While the camera sleeps (S-STANDBY,
+// src/lab/standby.mjs: E144 and E148 with --sleep on) the event task waits for the standby's answer, up to 300 s: no wait
+// counts then.
 //
 // The task's control block (D, the kernel's block routine; its addresses in test/test_verdicts.mjs): +0x0e the wait's
 // kind, +0x12 the object's id, written as the task blocks, +0x18 the saved stack pointer, +0x24 the ticks left of a
@@ -30,9 +32,9 @@ const same = (a, b) => a.kind === b.kind && a.id === b.id;
 
 export class AppWait {
   // tasks: [{id, name}]; tcb(id) the control block's address, read(address, size) memory, now() the lab time in ns,
-  // chain(sp) the return addresses on a stopped task's stack
-  constructor({ tasks, tcb, read, now, chain = () => [] }) {
-    Object.assign(this, { tcb, read, now, chain });
+  // chain(sp) the return addresses on a stopped task's stack, asleep() whether the camera sleeps
+  constructor({ tasks, tcb, read, now, chain = () => [], asleep = () => false }) {
+    Object.assign(this, { tcb, read, now, chain, asleep });
     this.tasks = tasks.map((t) => ({ ...t, own: null, since: null }));     // own {kind, id, sp}: learned; since {kind, id, sp, at}
     this.longest = null;             // the longest other wait seen {task, name, kind, id, ns}: the bound's margin (the test)
   }
@@ -46,6 +48,7 @@ export class AppWait {
   }
   look() {
     const at = this.now();
+    if (this.asleep()) { for (const t of this.tasks) t.since = null; return; }
     for (const t of this.tasks) {
       const w = this.wait(t.id), s = t.since;
       if (w !== null && (t.own === null || w.sp > t.own.sp)) t.own = w;
@@ -85,15 +88,15 @@ export function stackReturns(img, words, skip = []) {
   return out;
 }
 // the watch of a play session's camera application (CA_TASK_ENTRIES' tasks), or null where the session has none of its
-// tasks. lab.lt calls wait_ended at the end of each of the lab's waits
-export function watchApp(lab) {
+// tasks. lab.lt calls wait_ended at the end of each of the lab's waits; asleep() whether the camera sleeps
+export function watchApp(lab, asleep) {
   const nk = lab.nk, sim = lab.sim;
   const tasks = [...nk.tasks()].filter(([, [e]]) => CA_TASK_ENTRIES.includes(e)).map(([id, [e]]) => ({ id, name: NAMES.get(e) ?? `the task of entry ${h8(e)}` }));
   if (tasks.length === 0) return null;
   const span = (list) => { const r = list.map(runtime); return [Math.min(...r), Math.max(...r) + 0x400]; };
   const skip = [span(Object.values(SVC)), span([...RTOS.keys()])];
   const words = (sp) => { try { return [...new Uint32Array(sim.read(sp, 4 * STACK_WORDS).slice().buffer)]; } catch { return []; } };
-  const w = new AppWait({ tasks, tcb: (t) => nk.tcb(t), read: (a, n) => sim.read(a, n), now: () => lab.lab_time(), chain: (sp) => stackReturns(lab.image, words(sp), skip) });
+  const w = new AppWait({ tasks, tcb: (t) => nk.tcb(t), read: (a, n) => sim.read(a, n), now: () => lab.lab_time(), chain: (sp) => stackReturns(lab.image, words(sp), skip), asleep });
   w.look();
   lab.lt.wait_ended = () => w.look();
   return w;
