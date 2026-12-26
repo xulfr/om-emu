@@ -3923,7 +3923,7 @@ export class PlaySession extends N.NavSession {
     this.power_save = { called: null, n0: nv?.saves.length };
     const call = (r) => { this.power_save.called ??= h8(disasm(r.mdr)); };
     if (nv) lab.observe(MM.FLASH_SAVE, (l, r) => call(r), 'obs-power-save');
-    else lab.wrap(MM.FLASH_SAVE, () => (h, r) => { call(r); h.finish(r, { d0: r.d0 }); }, 'S-FLASHSAVE');   // skipped, as H-POWER's (power.mjs)
+    else lab.wrap(MM.FLASH_SAVE, () => (h, r) => { call(r); h.finish(r, { d0: 0 }); }, 'S-FLASHSAVE');   // skipped, as H-POWER's (power.mjs)
   }
   power_save_wait() {
     const lab = this.lab, ps = this.power_save;

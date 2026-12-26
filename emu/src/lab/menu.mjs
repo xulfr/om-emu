@@ -1239,7 +1239,9 @@ export class MenuLab extends T.TextDisplayLab {
       throw new MenuError(`S-FLASHSAVE: 0x503eee94 called from ${where(r.mdr)}; only the DB init's last call (return 0x503c5537) is listed: the flash controller is not modelled`);
     }
     this.store_log.flash_save.push(h8(disasm(r.mdr)));
-    hle.finish(r, { d0: r.d0 });
+    // the function's own answer, `clr d0` before its ret (all 19 bodies, D): E144's and E148's application checks it before
+    // the sleep and waits for good on another one (docs/hle-gaps/4.7.md 4.7.63)
+    hle.finish(r, { d0: 0 });
   }
   // The firmware's own descriptor lookup 0x503da999 (after the DB init built the hash).
   descriptor(sid) {
