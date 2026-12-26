@@ -46,6 +46,7 @@ import { LabError, ValueError, KeyError } from './errors.mjs';
 import { Unported } from '../core/mem.mjs';
 import { HostStopped } from '../machine.mjs';
 import { S } from '../core/cpu.mjs';
+import { PORT_EXPANDER_CHANNEL } from './portexp.mjs';
 import { MODEL, MODEL_INFO, fact } from '../fw/model.mjs';
 import { show } from '../util/show.mjs';
 import { decimalInt, intLiteral } from '../util/parse.mjs';
@@ -224,7 +225,7 @@ function tokenInt(tok, parse) {
 const LIGHT_KEEP = ['n', 'token', 'kind', 'indices', 'messages', 'state_before', 'state_after', 'panels', 'engine_commands', 'errlog',
   'writes', 'seconds', 'control', 'action', 'uiin', 'camseq', 'gestures', 'tp_status', 'touch_posted', 'cafwd', 'mode_dial_index', 'position', 'device',
   'set', 'wait', 'get', 'tp_image', 'held_ms', 'uiin_decoded', 'dial_unread', 'dispq', 'keymap', 'switch', 'info', 'state_from', 'from_state',
-  'ca_posts', 'power_save', 'cardput', 'sleep'];
+  'ca_posts', 'power_save', 'cardput', 'sleep', 'supply_cut'];
 export function light(rec) {
   if (rec === null || rec === undefined) return null;
   const st = rec.state || {};
@@ -497,6 +498,7 @@ export class Player {
     this.patch_audit = null;         // a patch overlay's audit (open_session), and the patch's tasks started in any session
     this.slept = null;               // the camera switched itself off (sleep_end): {how, after_s, text}, until the next session
     this.woke_by = null;             // the key whose press woke it (wake), until its release
+    this.reset_asked = null;         // the reset request the last session that failed ended with, or null (fail)
     this.off_positions = null;       // the physical controls' positions the power lever's off left, for the next power-on (power)
     this.settings_not_saved = null;  // the last power lever's off without the application's settings save: the statement (power)
     this.carried_record = null;      // where the first session's controls started (off_positions then): session.json's carried
@@ -714,7 +716,7 @@ export class Player {
   stand_ins_in_use() {
     if (this.session === null && this.closed_stand_ins !== null) return [...this.closed_stand_ins];
     const a = this.a;
-    const used = [this.session?.uiin_init ? 'H-UIININIT' : 'H-UIINRING', 'H-UIIN', 'S-KEYBITS', 'H-G4SET', ...(this.session?.encoder ? ['H-ENCINIT', 'A-ENC-1'] : ['H-DIALSTEP']), ...(this.js_wired() ? ['H-JSINJECT'] : []), 'SWITCH', 'H-POWER', 'S-HEAP',
+    const used = [this.session?.uiin_init ? 'H-UIININIT' : 'H-UIINRING', 'H-UIIN', 'S-KEYBITS', 'H-G4SET', ...(this.session?.encoder ? ['H-ENCINIT', 'A-ENC-1'] : []), ...(this.session?.encoder?.rows.every((r) => r.channel !== null) ? [] : ['H-DIALSTEP']), ...(this.js_wired() ? ['H-JSINJECT'] : []), 'SWITCH', 'H-POWER', 'S-HEAP',
       'S-TAKEOVER', 'H-CONNECT', 'H-EYESTATE', 'H-IPIINIT', 'A-IPI', ...(this.session?.cpu2 ? CPU2_STAND_INS.filter((x) => x !== 'H-CPU2LOADER' || !this.session.loader) : ['S-CPU2']), ...(this.session?.loader ? LOADER_STAND_INS : []),
       ...(this.session?.cpu3 ? CPU3_STAND_INS.filter((x) => x !== 'S-DISPQ3' || !this.session.lab?.display_task) : []), ...(this.session?.cpu1 ? CPU1_STAND_INS.filter((x) => (x !== 'H-SEG910' || this.session.cpu1.segs_after8.length) && (x !== 'H-CPU1SEG8' || !this.session.loader)) : [])];
     if (this.session?.cpu3?.face?.queues.size) used.push('H-CPU3FACE', 'S-FACEDICT');          // the block has the face tasks (face.mjs)
@@ -760,15 +762,22 @@ export class Player {
     if (MODEL_INFO.boot_drivers) used.push('H-DRVINIT');                                    // the reset path's early driver inits (display.mjs)
     if (fact('mm_init', null)) used.push('H-MMINIT');                                       // the boot chain's stage-3 module init (osd.mjs)
     if (MODEL_INFO.frame_period_us) used.push('A-PERIOD');                                  // a frame period the build keeps nowhere
+    if (this.session?.port_expander) used.push('H-PORTEXPTASK', this.session.sio.devices.get(PORT_EXPANDER_CHANNEL).assumption);
+    const standby = this.session?.camapp?.sleeper;
+    if (standby?.asleep || standby?.sleeps.length) used.push('S-STANDBY', 'A-STANDBY-1');
+    if (standby?.fills) used.push('S-SLEEPFILL');
     if (this.session?.sio?.labels.length) used.push('H-SIOMAP', 'S-SIOIIC', 'A-SIOIIC-1', ...this.session.sio.labels);   // PER_SIO's devices (sio.mjs)
-    else if (this.session?.sio_map) used.push('H-SIOMAP');                                   // PER_SIO's channel map alone (play.mjs)
+    if (this.session?.sensors) used.push('H-PRESSINIT', 'A-PRESS-1', 'H-COMPASSINIT', 'A-COMPASS-1', ...(this.session.sensors.acc_ran ? ['H-ACCINIT'] : []));   // the TG bodies' field sensors (tgsensors.mjs; the chips' labels with the bus's)
+    if (!this.session?.sio?.labels.length && this.session?.sio_map) used.push('H-SIOMAP');                                   // PER_SIO's channel map alone (play.mjs)
     if (this.session?.ui_out_tid) used.push('H-UIOUTSTART');                                // UI_OUT started (MODELS ui_out)
     if (this.session?.logger_flag) used.push('H-LOGGERINIT');                               // the logger's flag set (E129, E132, E134, E145)
-    if (this.session?.serv_tid) used.push('H-SERVSTART');                                   // SERV_MAIN started (E143, E146, E147)
+    if (this.session?.serv_tid) used.push('H-SERVSTART');                                   // SERV_MAIN started (E143, E146, E147; camapp 3 on the older)
     if (this.session?.lab?.sasic_sends?.length) used.push('S-SASIC');                      // a send to the slave ASIC's queue answered (E134, menu.mjs)
     if (this.session?.storage?.slave?.requests?.length) used.push('S-SASICFILE');           // a file request to the slave ASIC answered (E134, sasicfile.mjs)
     if (this.session?.start_key?.state !== undefined) used.push('H-STARTKEY');              // USTART5's MENU state step (play.mjs)
     if (this.session?.mec?.runs) used.push('H-MECCOUNT');                                  // the mechanism driver's count (mec.mjs)
+    if (this.session?.lab?.sim?.m?.devices?.imgpipeold?.runs) used.push('S-IMGPIPEOLD', 'A-IMGPIPEOLD-1', 'A-IMGPIPEOLD-2', 'A-IMGPIPEOLD-3');   // a view decode on the older boards' block
+    if (this.session?.lab?.sim?.m?.devices?.pwrdom?.touched) used.push('A-PWRDOM-1');       // the older boards' switch of domains (pwrdom.mjs)
     const pipe = this.session?.lab?.sim?.m?.devices?.imgpipe;                               // S-IMGPIPE's direct and memory programs (imgpipe.mjs)
     if (pipe?.direct_runs) used.push('A-IMGPIPE-3');
     if (pipe?.memory_runs) used.push('A-IMGPIPE-4');
@@ -857,16 +866,18 @@ export class Player {
     if (this.session?.power_manager?.later) used.push('H-PWRLATER');                    // the power manager's later inits (power.mjs)
     if (this.session?.power_manager?.later && this.session.battery.volts) used.push('S-BATTERY');   // the battery they check (play.mjs batteryStart)
     if (this.session?.lab?.pwr_sends?.length) used.push('H-PWRSEND');                      // the menu entry's queue 10 send to the power manager (menu.mjs)
-    if (this.session?.hdmi_port || this.session?.lab?.scpu_link || this.session?.lab?.tp_gio_slots) used.push('H-GIOSLOTS');   // the GIO slots, for the HDMI pin, the link's pin 102 or the touch INT's pin (A-TPINT)
+    if (this.session?.hdmi_port || this.session?.lab?.scpu_link || this.session?.lab?.tp_gio_slots || this.session?.sensors) used.push('H-GIOSLOTS');   // the GIO slots, for the HDMI pin, the link's pin 102, the compass's pin (tgsensors.mjs) or the touch INT's pin (A-TPINT)
     if (this.session?.hdmi_port) used.push('S-HDMISINK', 'A-HDMI-1');                       // --hdmi on: the HDMI port, its sink
     if (this.session?.lab?.sim?.m?.devices?.hdmi?.scdcWrites()) used.push('A-HDMIDDCW');     // the HDMI open's SCDC write taken (hdmi.mjs)
     if (this.session?.usb_host?.answers.length) used.push('S-USBHOST');                    // the USB state query answered
     if (this.session?.usb_dev) used.push('H-USBSTART', 'S-DWC3', 'A-USBLINK', 'S-USBPD');   // the USB device side (usbdev.mjs)
+    if (this.session?.ptp_host) used.push('S-PTPHOST', ...(this.session.ptp_host.linked ? ['A-PTPLINK'] : []), ...(this.session.ptp_host.camc_tid !== null ? ['H-CAMCSTART'] : []));   // a test's PTP host (ptphost.mjs)
     if (this.session?.usb_dps) used.push('A-SHIPDPS');                                     // the DPS shipping info written
     if (this.session?.usb_used) used.push('S-USBCABLE');                                   // a usb input ran
     if (this.session?.camapp?.outdev_done?.length) used.push('S-OUTDEV');                   // an output-device change taken (camapp.mjs)
     if (this.session?.camapp?.hdmi_aud_answered) used.push('S-HDMIAUD');                  // the HDMI driver's AUD_EXEC reply answered (camapp.mjs)
     if (this.session?.camapp?.calib_answered) used.push('A-HDMICAL');                      // the calibration word taken as set (camapp.mjs)
+    if (this.session?.camapp?.hist_waits) used.push('S-HISTWAIT');                          // the same without the unit (kinds 2 and 3)
     if (this.session?.camapp?.hist_ends) used.push('S-HISTEND');                            // camapp 3 (camapp.mjs)
     const vsc = this.session?.lab?.sim?.m?.devices?.vsc;                                     // the VSC's histogram (vsc.mjs)
     if (vsc?.histRuns()) used.push('A-VSCHIST-1', ...(vsc.histZeroReads() > vsc.histKeptReads() ? ['A-VSCHIST-2'] : []));
@@ -889,6 +900,7 @@ export class Player {
     if (this.session?.audio_hw) used.push('H-AUDSTART', ...(this.session.audio_hw.stood_in() ? ['S-AUDCPU2'] : []), 'S-WM8946', 'A-AUDIO-1', 'H-AUDTIME',
       ...(this.session.audio_hw.codec?.cpu2_calls ? ['A-WM8946-1'] : []),
       ...(this.session.audio_hw.port.rxStats.starts ? ['A-AUDIO-2'] : []),
+      ...(this.session.audio_hw.port.heldEnds ? ['A-AUDIO-3'] : []),
       ...(this.session.audio_hw.port.scaStats.runs ? ['A-SCA-1'] : []),
       ...(this.session.sound_in ? ['S-SOUNDIN', 'A-SOUNDIN-1'] : []));   // --audio on (auto on E143): the audio hardware (audiohw.mjs); with --cpu2 native both CPU 2 starts run natively and core 2's codec calls are served (A-WM8946-1); A-AUDIO-2 once the port's RX has started (src/dev/audio.mjs)
     if (this.session?.storage) used.push('H-FILEINIT', 'H-FILECLBK', 'S-SDHOST', 'S-SDCARD', ...(this.session.nand_ctl ? [] : ['S-FSNAND']), ...(this.session.storage.f.album_init !== null ? ['S-ALBM'] : []), ...(this.session.storage.rec ? recStandIns(this.session.storage.rec, this.rec_ran) : ['S-RECFILE']));   // the file system native on a card (storage.mjs; S-ALBM where the body has an album manager; REC_FILE natively on E143, E146, E147, the E118 family and the E144 family but E145 and E132, REC_IMAGE on E143, E146 and E147, rec.mjs)
@@ -900,6 +912,7 @@ export class Player {
     if (this.session?.prompt_rests) used.push('H-PROMPTREST');                             // lab time run on until the clock prompt is back (play.mjs prompt_rest)
     if (this.session?.lab?.sim?.m?.devices.bus?.nach_flushes) used.push('A-NACH-1');          // a NACH unit's flush (bus.mjs)
     if (this.session?.lab?.sim?.m?.devices.vdec?.touched) used.push('A-VDEC-1');              // the movie decoder's set-up (vdec.mjs)
+    if (this.session?.lab?.sim?.m?.devices.vdec?.jobs) used.push('S-VDEC', 'A-VDECIE', 'A-VDECDONE', 'A-VDECTIME', 'A-VDECCODE', 'A-VDECPATH');   // a stream's headers read by the decoder's BACD half (vdec.mjs)
     if (this.session?.camapp?.play_native?.movie) used.push('H-MOVPSTART');               // the movie player's tasks (playmod.mjs MoviePlayer)
     if (this.session?.lab?.cpu0_serves) used.push('H-CPU0SERVE');                         // another core's idle step ended for CPU 0's kick (cpu2.mjs cpu0_serve)
     if (this.session?.yield_rests) used.push('H-YIELDREST');                               // lab time run on through the application's one-tick yields (play.mjs yield_rest)
@@ -911,6 +924,7 @@ export class Player {
     const card2 = this.session?.storage?.second, media2 = !media?.manager() && (card2?.removals || card2?.insertions);
     if (this.session?.storage?.removals || this.session?.storage?.insertions || media2) used.push('S-MEDIA');
     if (this.session?.lens) used.push('H-DPCINIT', 'H-LENSINIT', ...(this.session.nand_ctl ? [] : ['S-LENSNAND']), 'H-LENSON', 'S-LENSMCU', 'A-LENSSSC-1', 'A-LENSMCU-1', 'A-LENSMCU-2', 'A-LENSMCU-3', 'A-LENSMCU-4', 'A-DPC-1');   // the lens on the mount natively (lens.mjs)
+    if (this.session?.rails) used.push('H-RAILSTART');                                       // its power's task (rails.mjs; S-PWRIC is the device's own label above)
     if (this.session?.acc) used.push('H-ACCINIT', 'S-ACCREG', 'S-ACCSAMPLE', 'H-SLOPEINIT', 'A-ACC-1', 'A-ACC-2', 'A-ACC-3');   // a body whose accelerometer is stood in at its sample cache
     if (this.session?.acc?.rotate_tid != null) used.push('H-ROTINIT');                       // --rotate on: PER_ROTATE natively (acc.mjs)
     if (this.session?.cpu2?.mvrec?.frames) used.push('H-MVRFRAME');                         // --mvr native (mvrec.mjs): a movie's through
@@ -939,8 +953,8 @@ export class Player {
     if (this.session?.camapp?.take?.bc_answers?.length) used.push('S-TAKEBC');
     if (this.session?.camapp?.take?.thr_frame_sets?.length) used.push('S-THRFRAME');         // between a sequential's frames (take.mjs, 4.6.29)
     if (this.session?.camapp?.take?.thr_run?.frames) used.push('S-THRSRC', 'A-THRSRC-1', 'A-THRSRC-2');   // and through_frames (take.mjs, 4.2.18)
+    if (this.session?.camapp?.take?.afinfo_skips) used.push('S-AFMKNT');                     // a frame without a shot (take.mjs, 4.3.94)
     if (this.session?.camapp?.take?.darksubs) used.push('S-DARKSUB');                        // a shot with a dark frame (take.mjs, 4.3.76)
-    if (this.session?.camapp?.take?.afinfo_skips && !used.includes('S-AFMKNT')) used.push('S-AFMKNT');   // TAKE_MAIN's own takepic at StlTake (take.mjs, 4.1.33)
     if (this.session?.camapp?.take?.cam_fe_inited) used.push('H-CAMINIT2', 'S-CAMFE', 'A-CAMFE-1', 'A-CAMFE-2', 'A-CAMFE-3', 'A-CAMFE-4');   // and cam_fe
     if (this.session?.camapp?.take?.exp_tid != null) used.push('H-EXPINIT');                 // and --cpu2 native
     const stb = this.session?.camapp?.take;                                                  // --take probe: the strobe natively (take.mjs, shoe.mjs)
@@ -1373,8 +1387,18 @@ export class Player {
     try { if (s !== null && s.lab !== null) tail = s.lab.stderr_tail(800); } catch (x) { if (!(x instanceof LabError)) throw x; }
     return { message: `${e.name}: ${cut(e.message, 2500)}`, stderr_tail: tail, traceback: '' };
   }
+  // the USB cable of the running session: 'in', 'out', or null on a body whose cable the lab does not have
+  cable() { return usbRefusal() !== null ? null : this.session.usb_cable_in() ? 'in' : 'out'; }
+  // the running session's reset request, or null: {seconds, from, lab_ns, positions, usb}
+  reset_request() {
+    const s = this.session, asked = s?.lab?.reset_asked ?? null;
+    return asked === null ? null : { ...asked, positions: s.positions(), usb: this.cable() };
+  }
   fail(e) {
     this.set_phase('error', this.describe(e));
+    // a reset the firmware asked for (verdicts.mjs resetWatch): the request and what stays as it is over it, the
+    // controls' positions and the USB cable, for a host that starts the camera again (host/session.mjs onReset)
+    this.reset_asked = this.reset_request();
     // a session the browser's Driver fails on a host error (Unported, HostStopped) may not close cleanly either
     try { this.close_session(); } catch (x) { if (!(x instanceof LabError || x instanceof Unported || x instanceof HostStopped)) throw x; }
     if (this.current !== null) this.finish(this.current, null, this.error.message);
@@ -1430,7 +1454,9 @@ export class Player {
     }
     const m = this.marks();
     const e0 = s.lab.events.length;
-    s.idle_slice(Math.min(target, lab + SLICE_NS));
+    let own = false;
+    try { s.idle_slice(Math.min(target, lab + SLICE_NS)); } catch (e) { if (!(e instanceof LabError) || !s.own_power_off?.()) throw e; own = true; }
+    if (own || s.sleep_over?.()) { this.power_close({}); this.publish_status(); return; }    // the firmware powered off, or the sleep's time limit: the camera is off
     for (const e of s.lab.events.slice(e0)) if (e[0] === 'take') this.idle_taken.set(e[1], (this.idle_taken.get(e[1]) ?? 0) + 1);
     if (this.sleep_idle()) return;
     this.after_lab_time(m);
@@ -1531,7 +1557,10 @@ export class Player {
     let rec = null;
     const m = this.replay_m === null ? this.marks() : this.replay_m;
     this.replay_m = null;
-    try { rec = this.run_input(inp); } catch (e) {
+    try {
+      try { rec = this.run_input(inp); } catch (e) { if (!(e instanceof LabError) || !s.own_power_off?.()) throw e; rec = this.power_close({ kind: 'power', state: {} }); }
+      if (rec && this.session?.sleep_over?.()) rec = this.power_close(rec);         // the sleep's time limit: the camera is off
+    } catch (e) {
       if (e instanceof ValueError || e instanceof KeyError || e instanceof RefusedInput) {     // a bad request, not a lab failure
         this.input_error = e instanceof RefusedInput ? e.message : `${e.name}: ${e.message}`;
         this.set_phase('running');
@@ -1656,7 +1685,7 @@ export class Player {
       const x = integer(inp, 'x'), y = integer(inp, 'y');
       return s.touch(act, x, y);
     }
-    if (t === 'hdmi') return s.hdmi_input(get(inp, 'action'));
+    if (t === 'hdmi') return s.hdmi_input(get(inp, 'action'), inp.sink ?? null);
     if (t === 'usb') {
       // an unplug with the lever off from a session kept on: the application's own power-off, followed to its last
       // write (play.mjs unplug_power_watch, power_off_due; docs/hle-gaps/4.3.md 4.3.43), then the session closed
@@ -1766,7 +1795,8 @@ export class Player {
   power_close(rec, run = true) {
     const s = this.session;
     const off = run ? s.power_down() : null;
-    if (off !== null) rec.power_off = { lab_ns: off.lab_ns, frames: off.frames, pins: off.pins, ready: off.ready, scpu: off.scpu, request_word: off.request_word, ...(off.follow && { follow: off.follow }), ...(off.shutdown_wait_ns && { shutdown_wait_ns: off.shutdown_wait_ns }) };
+    if (off?.supply_cut) rec.supply_cut = { lab_ns: off.lab_ns, errlog: off.errlog, ...(off.why && { why: off.why }), ...(off.alarm_s !== undefined && { alarm_s: off.alarm_s, usb: this.cable() }) };
+    else if (off !== null) rec.power_off = { lab_ns: off.lab_ns, frames: off.frames, pins: off.pins, ready: off.ready, scpu: off.scpu, request_word: off.request_word, ...(off.follow && { follow: off.follow }), ...(off.shutdown_wait_ns && { shutdown_wait_ns: off.shutdown_wait_ns }) };
     // the physical controls stay where they are while the camera is off: the next power-on (control power) starts
     // there; a restart or camapp is a fresh start at the idle positions
     this.off_positions = s.positions();
