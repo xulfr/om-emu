@@ -38,8 +38,9 @@ export const TOOLS = [
     usb: str('What the token usb:plug plugs in: "cable" (the default), or "host", a USB host behind the cable: the camera shows its USB select screen (E143, E146, E147); "storage", a computer that takes the card as a drive (the tokens usb:put, usb:eject and so on; E143, E144, E146, E147, E148).', { enum: ['cable', 'host', 'storage'] }),
     device: str('The display in use at the start.', { enum: ['tft', 'evf'] }),
     rotate: str('Whether the camera follows its orientation (the token tilt:). auto: where the body can.', { enum: ['auto', 'off', 'on'] }),
-    sleep: str('"on" lets the camera switch itself off after its sleep time without a key (E143, E146, E147). Default: off, it stays awake.', { enum: ['off', 'on'] }),
+    sleep: str('"on" lets the camera switch itself off after its sleep time without a key (E143, E146, E147), or sleep until an input (E144, E148). Default: off, it stays awake.', { enum: ['off', 'on'] }),
     loader: str('"native": the camera\'s second processor loads the boot\'s code sections from the flash itself, as on the camera (E143, E146, E147); the start takes longer. Default: stand-in, the lab puts them in place.', { enum: ['stand-in', 'native'] }),
+    on_reset: str('What happens when the firmware restarts the camera itself: "fail" (the default) fails the step, "restart" starts the camera again within it.', { enum: ['fail', 'restart'] }),
     held: list('Keys held down at power-on, by their ids, such as ["menu"].'),
     creative_dial: int('The creative dial\'s position at the start.'),
     lang: str('The camera\'s language code. Default: en.'),
@@ -70,6 +71,8 @@ export const TOOLS = [
   tool('om_setting', 'Read a setting of the camera, change it, or find settings by name.', {
     setting: str('A setting\'s id or the firmware\'s name for it, such as "44" or "MODE_MOVIE".'),
     value: { type: 'integer', description: 'The value to write. Written through the firmware\'s own setter, without the checks of its menus.' },
+    bank: int('Read what this bank of the custom modes keeps for the setting instead, whatever the mode dial\'s position; the stored word, not the getter\'s value. E143, E146, E139: 5 to 8 are what C1 to C4 on the dial recall, 1 to 4 what the menu\'s Recall reads, 0 the settings of P, A, S and M while C1 to C4 is up. E147: 1 to 5 are C1 to C5, 6 to 10 the movie ones.'),
+    row: int('With bank: its row, 0 (the default) or 1, where A, S and M keep their own aperture and shutter speed.'),
     query: str('Part of a name, instead of setting: lists the settings that match, with their values.'),
   }),
   tool('om_mem', 'Read or write the camera\'s memory by run-time address.', {

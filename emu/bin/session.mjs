@@ -8,14 +8,15 @@
 //                            [--loaded auto|on|off] [--sec-ready] [--cpu-faults strict|lenient|report] [--strict on|cache|off] [--creative-dial K] [--held KEY]... [--lens KEY|none|list] [--nand extract|bin] [--a15 auto|off|on] [--device tft|evf]
 //                            [--hdmi off|on] [--usb cable|host|storage] [--rotate auto|off|on] [--cpu2 auto|stand-in|native] [--loader stand-in|native] [--irq any|tb] [--time lab|machine [--insn-ns NS]]
 //                            [--camapp auto|1|2|3] [--play-native auto|on|off] [--lang CODE] [--sleep off|on]
-//                            [--osd-errors fail|report] [--frame-errors fail|report] [--mask-report]
+//                            [--osd-errors fail|report] [--on-reset fail|restart] [--frame-errors fail|report] [--mask-report]
 //                            [--settle MS] [--out DIR] [--script FILE]... [TOKEN...]
 // --rotate runs PER_ROTATE natively (play's --rotate, H-ROTINIT; auto by default: on where the lab has the body's
 // accelerometer, src/fw/models.mjs acc_native; off keeps the orientation at 0), and tilt:roll=R[,pitch=P] is the play
 // input tilt (degrees), which waits its own lab time.
-// --sleep on lets the camera switch itself off as its firmware does (E143, E146, E147): after MODE_SLEEP's time without a
+// --sleep on lets the camera sleep as its firmware does. On E143, E146 and E147, after MODE_SLEEP's time without a
 // key (a minute on a blank camera) the wait it happens in ends, its record's sleep says how, and the session is closed as
-// after power:off (restart, or a key, wakes it). Off, the default, keeps it awake (H-AWAKE).
+// after power:off (restart, or a key, wakes it). On E144 and E148 the camera sleeps inside the session: any input wakes
+// it, and after 300 s asleep it powers itself off. Off, the default, keeps it awake (H-AWAKE).
 // --loader native (E143, E146, E147; off by default): CPU 2 reads the boot's sections from the serial NOR flash itself and
 // their constructors run natively (src/lab/loader.mjs).
 // --lens KEY puts a lens on the mount (play's --lens: a key of --lens list, or a part only one has); --nand bin reads the
@@ -29,6 +30,9 @@
 // and marks a shot of such an older frame (stale); fail fails both steps.
 // --mask-report adds the longest stretches the firmware ran with interrupts masked to each record (masked) and the
 // longest of the run to the summary (masked_longest) and to a line of its own; it never fails a step.
+// --on-reset fail, the default, fails a step in which the firmware asks for the camera's reset (a crash's end, or a
+// card mod's own restart); restart starts the camera again within the step, with --card's card and --nvram's settings
+// (A-RESET-1), and lists each in the step's reset and the summary's resets: check there that only the wanted ones came.
 // --nvram is off by default (a blank camera at each start), unlike play's: a scripted verification starts from a known
 // camera unless told otherwise. --card FILE is written back in place at each session's end, as play's OM_EMU_CARD;
 // a session that ends in the middle of a write to it (at a debug stop, by an error) leaves it as it was and says so.
@@ -51,6 +55,7 @@
 // usb:unplug (the USB cable; with --usb host a host answers and the camera shows its USB select screen), with --usb storage usb:eject,
 // usb:put:DOS/PATH=LOCAL (a file, or a directory with all it holds), usb:mkdir:DOS/PATH, usb:rm:DOS/PATH and
 // usb:rmtree:DOS/PATH (the computer that has the card), hdmi:plug, hdmi:unplug (the HDMI cable, with --hdmi on),
+// hdmi:plug:SINK (another sink on the cable, one of 720p60, 1080p50, 1080i60, 480p60, dvi, src/lab/edid.mjs SINKS),
 // switch:ID=V,
 // switch:ID+N or switch:ID-N (creative_dial, mode_dial, still_movie, lever, ...), power:off, restart[:card=FILE] (a new session in this process
 // on the same nvram file and card, or the card FILE), shot:FILE.png (the last published frame, /api/frame's pixels),
@@ -60,7 +65,9 @@
 // an address outside the image's two ranges), call:@FILE (the call op's whole request as JSON, sp in its scratch among it;
 // one with mem is a poke), setting:ID or setting:NAME (a setting's value by the getter, with its id and the firmware's
 // own name for it and for the value (value_name): setting:44, setting:MODE_MOVIE; a name is this body's, read from its .BIN, and one it lacks is a
-// usage error), card-ls, card-get:DOS/PATH=LOCAL, card-put:DOS/PATH=LOCAL (the file as it is on the first slot's card
+// usage error), setting:ID:bank=N[,row=0|1] (the word a custom mode's bank keeps for it, whatever the mode dial's position;
+// on E143 banks 5 to 8 are what the dial's C1 to C4 recall, 1 to 4 what the menu's Recall reads, 0 the dial's other
+// positions'; the stored word, not the getter's value), card-ls, card-get:DOS/PATH=LOCAL, card-put:DOS/PATH=LOCAL (the file as it is on the first slot's card
 // while the camera runs, by taking the card out, writing it and putting it in again), card-photo:LOCAL (a JPEG put there
 // for playback, as bin/card.mjs put --photo makes it, under the next DCF name, which the record's put field gives),
 // exif:DOS/PATH, and the checks expect:gui=NAME (or ~TEXT),
@@ -121,6 +128,7 @@ export const SPEC = [
   { opt: '--osd-errors', type: 'str', choices: ['fail', 'report'] },       // the default: openSession's, fail
   { opt: '--frame-errors', type: 'str', choices: ['fail', 'report'] },     // openSession's, report
   { opt: '--mask-report', type: 'flag', default: false },
+  { opt: '--on-reset', type: 'str', choices: ['fail', 'restart'] },        // the default: openSession's, fail
   { opt: '--settle', type: 'int', metavar: 'MS' },
   { opt: '--out', type: 'path', metavar: 'DIR' },
   { opt: '--script', type: 'path', repeat: true, metavar: 'FILE' },
@@ -149,7 +157,7 @@ async function main(argv) {
   let s;
   try {
     s = await openSession({ patch: a.patch, main: a.main, card: a.card, noCard: a.no_card, cardLocked: a.card_locked, cardPut: a.card_put, cardGet: a.card_get, nvram: a.nvram, loaded: a.loaded, cpuFaults: a.cpu_faults, secReady: a.sec_ready, strict: a.strict ?? undefined,
-      creativeDial: a.creative_dial, held: a.held, lens: a.lens, nand: a.nand, a15: a.a15, device: a.device, hdmi: a.hdmi, usb: a.usb, rotate: a.rotate, sleep: a.sleep, cpu2: a.cpu2, loader: a.loader, irq: a.irq, time: a.time, insnNs: a.insn_ns ?? null, camapp: a.camapp, playNative: a.play_native, lang: a.lang, osdErrors: a.osd_errors, frameErrors: a.frame_errors, maskReport: a.mask_report, settle: a.settle, out: a.out, tokens, say: err, onRecord: line });
+      creativeDial: a.creative_dial, held: a.held, lens: a.lens, nand: a.nand, a15: a.a15, device: a.device, hdmi: a.hdmi, usb: a.usb, rotate: a.rotate, sleep: a.sleep, cpu2: a.cpu2, loader: a.loader, irq: a.irq, time: a.time, insnNs: a.insn_ns ?? null, camapp: a.camapp, playNative: a.play_native, lang: a.lang, osdErrors: a.osd_errors, onReset: a.on_reset, frameErrors: a.frame_errors, maskReport: a.mask_report, settle: a.settle, out: a.out, tokens, say: err, onRecord: line });
   } catch (e) {
     if (!(e instanceof SessionRefused)) throw e;
     err(e.message);
