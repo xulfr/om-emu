@@ -237,6 +237,7 @@ import { setnamesUnits } from '../test/test_setnames.mjs';
 import { mcpUnits } from '../test/test_mcp.mjs';
 import { walkUnits } from '../test/test_walk.mjs';
 import { pathspaceUnits } from '../test/test_pathspace.mjs';
+import { camrecordUnits } from '../test/test_camrecord.mjs';
 import { traceUnits } from '../test/test_trace.mjs';
 import { toolsUnits } from '../test/test_tools.mjs';
 import { looksUnits } from '../test/test_looks.mjs';
@@ -521,6 +522,7 @@ if (runFacts) {
 report('walks: kinds, signatures, the seeded choice, the shrinking, the table of known stops (host/walk.mjs, host/walkstops.mjs)', await walkUnits());
 report('MCP server: the protocol, the tools\' arguments, docs/mcp.md (bin/mcp.mjs)', await mcpUnits());
 report('a checkout with a space in its path: the tools find their files, no path by hand from a file URL', pathspaceUnits());
+report('camera records: the format, the log reader, the comparison and its controls (refs/camrecord.mjs, bin/camrecord.mjs)', camrecordUnits());
 const pu = purity();
 report('purity', { checks: pu.files, bad: pu.bad });
 console.log(bad ? `FAILED (${bad})` : 'all passed');

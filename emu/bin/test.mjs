@@ -4753,6 +4753,7 @@ if (take("test-pure's firmware-free halves")) {
   const { ciccodecUnits } = await import('../test/test_ciccodec.mjs');
   const { snorUnits, snorForm } = await import('../test/test_snor.mjs');
   const { dspengUnits } = await import('../test/test_dspeng.mjs');
+  const { camrecordUnits } = await import('../test/test_camrecord.mjs');
   for (const [label, r] of [
     ['session call token units (host/session.mjs)', callTokenUnits()],
     ['S-CAMFE control plane units', camFeUnits()],
@@ -4774,6 +4775,7 @@ if (take("test-pure's firmware-free halves")) {
     ['the serial NOR flash\'s read DMA (S-SNOR)', snorUnits()],
     ['the serial NOR flash\'s read on E143, E146 and E147 (the images)', snorForm()],
     ['the image engine\'s register file (S-DSPENG)', dspengUnits()],
+    ['camera records (refs/camrecord.mjs, bin/camrecord.mjs)', camrecordUnits()],
   ]) {
     console.log(`${label}: ${r.checks - r.bad.length}/${r.checks}`);
     parts(r);
