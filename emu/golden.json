@@ -1770,7 +1770,7 @@
    "screen": "e31c99c0b9ef1150e768a75f364f871b9a7efec387f92333bf779e1ef11dc9ee",
    "devices": "aeff50db9ce0469c71b1da84cccb148ea75c182832fa9bc734841e72fe829786",
    "stops": "02d870265fccd8638d37d2b70b93f7233516fd2d61e69bc086653a47c7e0b8bd",
-   "harness": "d7eb23ffc16fb6d150fc8ed212b1d856bca622f01b502c188c747de44ffc417f",
+   "harness": "8c0e2dbffb13e679a491d95028fc5bdbb569f31a64396c5537635b57e1a2ef84",
    "output": "9bb6c1a00706a56a7f3dcd0a0635589f376daa4588d52bb9f2914c2e48e79c76",
    "items": {
     "screen": 1,
@@ -4501,6 +4501,12 @@
      "osd"
     ]
    }
+  },
+  {
+   "commit": "fd990cf5",
+   "sessions": 1,
+   "reason": "S-FLASHSAVE answers 0 in d0, as the settings' save does (clr d0 at its end on all 19 bodies): the register write is in the harness's digest; screen, devices and output are the same",
+   "evidence": "firmware"
   }
  ]
 }
