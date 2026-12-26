@@ -1942,7 +1942,7 @@ default) or only lists the refusals (`report`, below). `--frame-errors report|fa
 composite was refused, and a shot of the older frame, are only marked and counted (`report`, the default) or fail
 (Refused composites, below). `--on-reset fail|restart`: a step in which the firmware asks for the
 camera's reset (the sub-CPU's watchdog set to 1 s, or a wait for it) fails (`fail`, the default: a crash ends that way
-too), or the camera starts again within the step (`restart`; also after a power-off that left the start alarm on): the
+too), or the camera starts again within the step (`restart`; also after a power-off that set the start alarm to 1 s): the
 card, `--nvram`'s settings and the dials stay, the rest of the step is dropped, and the step's `reset` and the
 summary's `resets` say who asked (A-RESET-1, 4.7.64). A reset asked for before the start is done fails under both.
 `--mask-report`: the longest stretches with interrupts masked, per step (Interrupts masked, below). `--card FILE` is the card in the first slot, kept in FILE as play's `OM_EMU_CARD` keeps it: **the file is

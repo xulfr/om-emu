@@ -102,6 +102,7 @@ export const HITS_PER_STEP = 100;      // a record's hits: the first this many, 
 // debug read's READ_MAX at a time)
 export const STACK_WORDS = 256, DUMP_MAX = 64 * 1024 * 1024;
 export class TokenError extends UsageError {}
+const RESTART_ALARM_S = 1;             // the start alarm of the firmware's power-off with a restart (hle-gaps/4.7.md 4.7.64)
 
 // usb:put's local file, or every file of a local directory below the card path: [{path, data: base64}]
 function usbFiles({ text, path: at, file }) {
@@ -947,10 +948,11 @@ export async function openSession(o = {}) {
     return true;
   };
   // the same after a power-off that left the start alarm running (supply_cut's alarm_s, src/lab/power.mjs), as the
-  // firmware's own power-off with a restart does
+  // firmware's own power-off with a restart does: its alarm is 1 s. The one the sleep's time limit leaves is 14100 s (X): the
+  // camera is off until then, and stays off here
   const alarmStart = (rec) => {
     const { alarm_s, usb, lab_ns } = rec.supply_cut;
-    if (resetPolicy === 'restart' && alarm_s !== undefined) startAgain(rec, pl.off_positions, { seconds: alarm_s, from: 'by the start alarm its power-off set', lab_ns: lab_ns[1], usb });
+    if (resetPolicy === 'restart' && alarm_s === RESTART_ALARM_S) startAgain(rec, pl.off_positions, { seconds: alarm_s, from: 'by the start alarm its power-off set', lab_ns: lab_ns[1], usb });
   };
   const startAgain = (rec, positions, reset) => {
     drain(rec);

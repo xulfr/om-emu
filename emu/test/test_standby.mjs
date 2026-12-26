@@ -26,9 +26,9 @@ const ok = (cond, what) => { checks++; if (!cond) bad.push(what); };
 const { openSession } = await import('../host/session.mjs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'om-sleep-'));
 let n = 0;
-async function session(name, nvram, f, sleep = 'off', usb = 'cable') {
+async function session(name, nvram, f, sleep = 'off', usb = 'cable', onReset = 'fail') {
   const say = [], k = n++;
-  const rs = await openSession({ model: process.env.OM_EMU_MODEL, settle: 1500, sleep, usb, nvram: nvram ? path.join(dir, `${k}.json`) : null, out: path.join(dir, `out${k}`), say: (x) => say.push(x) });
+  const rs = await openSession({ model: process.env.OM_EMU_MODEL, settle: 1500, sleep, usb, onReset, nvram: nvram ? path.join(dir, `${k}.json`) : null, out: path.join(dir, `out${k}`), say: (x) => say.push(x) });
   const lab = () => rs.player.session.lab, app = () => rs.player.session.camapp;
   const step = (t) => {
     const r = rs.step(t);
@@ -83,9 +83,10 @@ async function sleepLimit() {
     const r = step('wait:1500');
     cutOf('sleepLimit', r);
     ok(r.supply_cut?.why && say.some((x) => x.includes('powered itself off')), `sleepLimit: the record says why: ${JSON.stringify(r.supply_cut)}; ${say.slice(-3).join(' / ')}`);
+    ok(r.supply_cut?.alarm_s === 14100 && !r.reset, `sleepLimit: a start alarm hours away is no restart now: ${JSON.stringify([r.supply_cut?.alarm_s, r.reset ?? null])}`);
     const on = step('restart');
     ok(on.phase === 'running' && on.gui === SHOOTING, `sleepLimit: a restart starts the camera: ${on.phase} ${on.gui}`);
-  }, 'on');
+  }, 'on', 'cable', 'restart');
 }
 async function leverOff(nvram) {
   const name = `leverOff${nvram ? '' : ' without S-NVRAM'}`;
